@@ -206,8 +206,8 @@ export const mountPrEditor: MountEditor<PrSave> = (container, s, host) => {
       h('h3', {}, 'Equipped'),
       h('div', { class: 'grid' }, rows),
       h('p', { class: 'field-hint' }, game === 'ff3'
-        ? `Worn gear isn’t in the bag, so what you take off here is gone. Arrows come ${ARROW_STACK} to a hand.`
-        : 'Worn gear isn’t in the bag, so what you take off here is gone. Add it on the Weapons and armor tab if you want to keep it.'));
+        ? `What comes off goes back in the bag. Arrows come ${ARROW_STACK} to a hand.`
+        : 'What comes off goes back in the bag.'));
   }
 
   // ---------- items ----------

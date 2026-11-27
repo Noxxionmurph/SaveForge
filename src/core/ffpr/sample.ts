@@ -92,7 +92,7 @@ function idOf(pairsList: readonly (readonly [number, string, ...unknown[]])[], n
   return hit[0];
 }
 
-function character(d: PrData, m: Member, id: number): string {
+function character(d: PrData, m: Member, id: number, owned: (id: number) => number): string {
   const base = d.base[String(m.status)] ?? [];
   const gearId = (name: string, slot: number) => (name ? idOf(d.gear, name) : d.empty[slot - 1]);
   const groups = d.spellGroups ?? [];
@@ -128,7 +128,8 @@ function character(d: PrData, m: Member, id: number): string {
     abilityList: list(spells.map(P)),
     abilitySlotDataList: list([1, 2, 3, 4, 5, 6, 7, 8].map((level) => P({ level, slotInfo: pairs([1, 2, 3], ['', '', '']) }))),
     jobList: list(jobIds.map((j) => P(jobLevel(j)))),
-    equipmentList: pairs([1, 2, 3, 4, 5], m.gear.map((n, i) => P({ contentId: gearId(n, i + 1), count: 1 }))),
+    // Each worn piece carries the bag's total for it, as the game writes it.
+    equipmentList: pairs([1, 2, 3, 4, 5], m.gear.map((n, i) => P({ contentId: gearId(n, i + 1), count: Math.max(1, owned(gearId(n, i + 1))) }))),
     additionOrderOwnedAbilityIds: list(spells.map((s) => s.contentId)),
     sortOrderOwnedAbilityIds: list([]),
     abilityDictionary: spells.length ? pairs([3], [list(spells.map(P))]) : pairs([], []),
@@ -142,8 +143,16 @@ function character(d: PrData, m: Member, id: number): string {
 /** The JSON of a sample slot for one game. */
 export function sampleJson(d: PrData): string {
   const s = SPECS[d.game];
-  const chars = s.members.map((m, i) => character(d, m, i + 1));
+  // The game keeps worn gear in the bag too (the menus leave it out), so the bag's totals take it in.
   const bag = s.bag.map(([name, n]) => ({ contentId: idOf([...d.items, ...d.gear], name), count: n }));
+  for (const m of s.members) for (const name of m.gear) {
+    if (!name) continue;
+    const contentId = idOf(d.gear, name);
+    const e = bag.find((b) => b.contentId === contentId);
+    if (e) e.count++; else bag.push({ contentId, count: 1 });
+  }
+  const owned = (id: number) => bag.find((b) => b.contentId === id)?.count ?? 0;
+  const chars = s.members.map((m, i) => character(d, m, i + 1, owned));
   const user = {
     corpsList: list(s.members.map((_, i) => P({ id: 1, characterId: i + 1 }))),
     corpsSlots: pairs([], []),

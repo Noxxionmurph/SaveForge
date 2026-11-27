@@ -538,11 +538,18 @@ what and the Job menu's order come from the games' own master data (CSV tables i
   files with long scrambled names, which are the same for everyone. Each slot's JSON starts with its number (`"id"`: 1-20
   are the files, 21 the autosave, 22 the quick save); the folder also holds a list of which slots are in use, the
   settings and a file shared by all slots (bestiary, scenario flags), which aren't opened. Save gives the file back
-  under exactly that name (`keepFileName` on the module), and the saved dialog says where it goes (`saveSteps`).
+  under exactly that name (`keepFileName` on the module), and the saved dialog says where it goes (`saveSteps`). The
+  names seen so far (the same in all three games): File 1 `ookrbATYovG3tEOXIH4HqWnsv8TrUlRWzM8AlCmW2mk=`, 2
+  `vgU2wnuaPje2Or53Iqs8Mp=Al6sdM+GM04Iymv229Ow=`, 3 `uhHNR4g5QL5twqCc+IhexaltjtBjJnzzcxh5RBSy4G4=`, 4
+  `fmsBRQ+D6YzdjCbBbl7BQuagHyg=7iX3I=EnhccyGDM=`, 5 `NXa+MQ+hiHKlPAHJ6GiVWi2Wk5JR2xQQaQxzhyCbK2E=`, 6
+  `UWtRedIOaeA6ig=8r6DIvxg33X92oMM9P8JBwiag4d0=`, 7 `e1gfNt2iCE2I3yucQ8zfXn0ou+P2=lREb2q7Lqm04Gc=`, 8
+  `6Pf6Ky7e4QBPuKH9EFJ1Iu+BUEz0zNrXdaS8866Gcq0=`, autosave `7nCxyzTwG31W3Zlg70mo751W8ETH1n+Km0dWOzRU84Y=`, quick save
+  `Rl18osV3e9kPX9SMWQj8mqShFpTUmu1lf6Mb=FVVfqk=`; the in-use list is `2E4HxIyL+Mvaahk1GRNNOgKrO4vDSSm72kHLbVt71hg=`.
+  A file copied in shows on the load screen only once its slot is marked in use there.
 - **Format** (`crypto.ts`): an optional UTF-8 BOM, then Base64 of Rijndael with a 256-bit block and key (CBC, zero padding)
   over raw deflate of UTF-8 JSON, then CR LF (kept as the file had it). Key and IV are PBKDF2-SHA1 of the games' fixed password and salt (as found by the
   open-source Pixel Remaster save editors in CREDITS.md). `deflate.ts` writes the deflate (fixed Huffman codes), so files
-  come out about the size the game makes them. Which game a slot is from is told by what its characters carry (`file.ts`).
+  come out about a third bigger than the game makes them, which the games read fine. Which game a slot is from is told by what its characters carry (`file.ts`).
 - **JSON** (`json.ts`): the save's inner objects are JSON strings inside JSON strings, several levels deep, and the
   games' loader is picky, so numbers keep their original text and only documents that changed are written again.
 - **Party** (`save.ts`): name, level and Exp (I, III), HP / Max HP, MP / Max MP (II), Final Fantasy I's spell charges per
@@ -551,6 +558,10 @@ what and the Job menu's order come from the games' own master data (CSV tables i
   the editor adds and subtracts those. Final Fantasy I's class; II's eight weapon skills (1-16) and spells (16 places,
   each spell 1-16, kept in step in the three lists the save holds them in); III's job (gear the job can't use goes back to
   the bag), job levels and arrows.
+- **Worn gear is in the bag too**: the bag's count for a weapon or piece of armor includes the ones worn, and the menus
+  leave those out (each worn piece also carries a copy of the bag's count). A save with worn gear missing from the bag
+  hangs on "Now Loading", so the editor shows the bag without what's worn, puts a newly worn piece in the bag (or uses a
+  spare from it), and leaves what comes off in the bag, as the Equip menu does.
 - **Items**: gil, consumables, weapons and armor, key items, Final Fantasy I's Orbs, II's key terms and III's jobs handed out.
 
 ## Layout
@@ -745,9 +756,13 @@ Every screen explains itself in plain words, so keep it that way when you add a 
   Orbs the editor lit again in that saved file show lit.
 
 - Final Fantasy I-III (Pixel Remaster): every slot of a pack of editor-made saves opens and writes back the same JSON,
-  and edits change only what they touch. Not editable yet: Final Fantasy I's spells, III's spells and stats (the game
-  works the stats out from the job and level), II's evasion and magic defense skills, and who is in the party. The order
-  of Final Fantasy I's Orbs in the save is assumed (Earth, Fire, Water, Wind) until checked in the game.
+  and edits change only what they touch. Final Fantasy I was checked in the Steam game (2026-11-25) with saves the game
+  wrote itself (a new game saved to several files): edited copies load, and the menus show the edits (name, level, Exp,
+  HP, Strength, poison and stone, spell charges, gil, items, a key item, a new weapon and shield, which the Equip menu's
+  Remove All and Optimal then handle, and the Orbs, whose order is the menu's: Fire, Earth, Wind, Water); the game's own
+  save of an edited file keeps the edits. That check found the worn-gear rule above. Final Fantasy II and III still
+  need the same check. Not editable yet: Final Fantasy I's spells, III's spells and stats (the game works the stats out
+  from the job and level), II's evasion and magic defense skills, and who is in the party.
 - Final Fantasy (NES) was checked in the real game (US ROM, which matches the disassembly byte for byte, in the cynes
   emulator, 2026-11-04): a save the game wrote opens and saves back byte for byte; an edited copy (name, level 20, HP,
   Strength, a Long Sword and Iron Armor worn, a Black Belt's nunchuck, a Red Wizard with CURE and FIRE, gold, Heal Potions,

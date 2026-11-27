@@ -47,6 +47,14 @@ test('an untouched save writes back the same JSON, and an edit changes only what
   }
 });
 
+/** Every piece someone wears is in the bag's total, as the game needs. */
+function wornInBag(s: PrSave): void {
+  for (const c of s.chars) for (let slot = 1; slot <= 5; slot++) {
+    const g = c.gear(slot);
+    if (g) assert.ok(s.owned(g) >= s.worn(g), `${c.name} slot ${slot}: ${g} worn ${s.worn(g)}, bag ${s.owned(g)}`);
+  }
+}
+
 test('Final Fantasy I: class, level, HP, charges, stats, gear, bag, key items and Orbs', () => {
   const s = new PrSave(buildSample(FF1).data, FF1);
   const [brom, , ivy] = s.members;
@@ -72,6 +80,11 @@ test('Final Fantasy I: class, level, HP, charges, stats, gear, bag, key items an
   const [b2, , i2] = r.members;
   assert.deepEqual([b2.level, b2.exp, b2.maxHp, b2.hp, b2.stat('strength'), b2.jobName], [30, FF1.exp[29] + 5, 650, 650, 55, 'Knight']);
   assert.deepEqual([b2.gear(1), b2.gear(2)], [id(FF1.gear, 'Excalibur'), 0]);
+  // The game counts worn gear in the bag's total (a save without it hangs on "Now Loading"): the new sword is in it,
+  // and what came off is back in the bag.
+  assert.deepEqual([r.owned(id(FF1.gear, 'Excalibur')), r.count(id(FF1.gear, 'Excalibur'))], [1, 0]);
+  assert.deepEqual([r.count(id(FF1.gear, 'Saber')), r.count(id(FF1.gear, 'Iron Shield'))], [1, 1]);
+  wornInBag(r);
   assert.deepEqual([i2.maxCharge(1), i2.charge(1), i2.fallen, i2.hp], [9, 7, true, 0]);
   assert.deepEqual([r.count(id(FF1.items, 'Potion')), r.count(id(FF1.items, 'Elixir')), r.count(id(FF1.gear, 'Masamune'))], [0, 9, 1]);
   assert.deepEqual([r.hasKeyItem(id(FF1.keyItems, 'Lute')), r.hasKeyItem(id(FF1.keyItems, 'Levistone'))], [false, true]);
@@ -80,7 +93,7 @@ test('Final Fantasy I: class, level, HP, charges, stats, gear, bag, key items an
   assert.equal(i2.hp, 1, 'brought back with 1 HP');
   const lines = r.describeChanges(new PrSave(buildSample(FF1).data, FF1)).flatMap((g) => g.lines);
   for (const line of ['Class: Warrior → Knight', 'Level: 18 → 30', 'Weapon: Saber → Excalibur', 'Shield: Iron Shield → Nothing',
-    'Level 1 charges: 4/4 → 7/9', 'Masamune: 0 → 1', 'Lost Lute', 'Got Levistone', 'Wind Orb lit', 'Strength: 31 → 55']) {
+    'Level 1 charges: 4/4 → 7/9', 'Masamune: 0 → 1', 'Lost Lute', 'Got Levistone', 'Water Orb lit', 'Strength: 31 → 55', 'Saber: 0 → 1']) {
     assert.ok(lines.includes(line), `missing "${line}" in ${JSON.stringify(lines)}`);
   }
 });
@@ -157,6 +170,7 @@ test('Final Fantasy III: job change sends gear back to the bag, job levels, jobs
   assert.ok(r.jobOpen(ninja) && !r.jobOpen(FF3.jobs.indexOf('Warrior') + 1) && r.jobOpen(FF3.jobs.indexOf('Monk') + 1));
   assert.equal(l2.jobLevel(ninja), 1, 'everyone gets an entry for a job handed out');
   assert.deepEqual([a2.gear(1), a2.gear(2), a2.gearCount(2)], [id(FF3.gear, 'Bow'), id(FF3.gear, 'Iron Arrow'), 55]);
+  wornInBag(r);
 });
 
 test('levelFor reads totals per level', () => {
@@ -187,6 +201,7 @@ test('real Pixel Remaster slots open in the editor and keep what wasn’t edited
     // Same wrapper as the game wrote: BOM in front, the same line ending after.
     assert.deepEqual([...out.subarray(0, 3)], [...data.subarray(0, 3)]);
     assert.deepEqual([...out.subarray(-2)], [...data.subarray(-2)]);
+    wornInBag(s);
     s.gil = 4321;
     assert.equal(jsonOf(s.serialize()).replace(/\\"owendGil\\":\d+,/, ''), json.replace(/\\"owendGil\\":\d+,/, ''));
   }

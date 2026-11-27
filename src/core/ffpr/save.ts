@@ -52,8 +52,8 @@ export const FF2_SKILLS = [
   { key: 7, label: 'Unarmed' }, { key: 1, label: 'Knife' }, { key: 0, label: 'Sword' }, { key: 4, label: 'Staff' },
   { key: 3, label: 'Axe' }, { key: 2, label: 'Spear' }, { key: 5, label: 'Bow' }, { key: 6, label: 'Shield' },
 ] as const;
-/** Final Fantasy I's Orbs in owendCrystalFlags order. */
-export const ORB_NAMES = ['Earth', 'Fire', 'Water', 'Wind'] as const;
+/** Final Fantasy I's Orbs in owendCrystalFlags order, which is the main menu's order (checked in the Steam game). */
+export const ORB_NAMES = ['Fire', 'Earth', 'Wind', 'Water'] as const;
 /** A Final Fantasy II character can know 16 spells, each up to level 16. */
 export const FF2_SPELL_SLOTS = 16;
 export const FF2_SKILL_MAX = 16;
@@ -242,12 +242,19 @@ export class PrChar {
     const id = asNum(this.gearNode(slot)?.obj.contentId);
     return id === this.data.empty[slot - 1] ? 0 : id;
   }
-  /** Put a piece of gear (or nothing, 0) in a slot. A two-handed weapon empties the other hand. */
+  /**
+   * Put a piece of gear (or nothing, 0) in a slot, as the Equip menu does: the game counts worn gear in the bag's
+   * total too (a save whose worn gear isn't there hangs on "Now Loading"), so the new piece is one from the bag when
+   * there's a spare, or one more in the bag when there isn't, and what comes off stays in the bag. A two-handed weapon
+   * empties the other hand.
+   */
   setGear(slot: number, id: number): void {
     const node = this.gearNode(slot);
     if (!node || this.gear(slot) === id) return;
+    if (id && this.s.count(id) < 1) this.s.addOwned(id, 1);
     node.obj.contentId = num(id || this.data.empty[slot - 1]);
-    node.obj.count = num(id && this.s.isArrow(id) ? ARROW_STACK : 1);
+    // The game copies the bag's total for the piece in here.
+    node.obj.count = num(id && this.s.isArrow(id) ? ARROW_STACK : Math.max(1, this.s.owned(id || this.data.empty[slot - 1])));
     node.touch();
     if (slot <= 2 && id && this.s.gearInfo(id)?.[5]) this.setGear(3 - slot, 0);
     const other = slot <= 2 ? this.gear(3 - slot) : 0;
@@ -272,9 +279,7 @@ export class PrChar {
     for (let slot = 1; slot <= 5; slot++) {
       const g = this.gear(slot);
       if (!g || this.canWear(g)) continue;
-      const n = this.gearCount(slot);
       this.setGear(slot, 0);
-      this.s.setCount(g, this.s.count(g) + n);
       moved.push(g);
     }
     this.setJobLevel(id, this.jobLevel(id));
@@ -492,10 +497,23 @@ export class PrSave implements EditableSave {
   // ---------- the bag ----------
 
   private get bag(): EntryList { return this._bag ??= this.track(new EntryList(this.doc.open(this.u, 'normalOwnedItemList', this.user))); }
-  /** How many of an item, weapon or piece of armor are in the bag. */
-  count(id: number): number { return asNum(this.bag.find((o) => asNum(o.contentId) === id)?.count); }
+  /** The bag's own total for an item, worn gear included (the game keeps worn gear in it and the menus leave it out). */
+  owned(id: number): number { return asNum(this.bag.find((o) => asNum(o.contentId) === id)?.count); }
+  /** How many of a piece of gear the characters have on. */
+  worn(id: number): number {
+    let n = 0;
+    for (const c of this.chars) for (let slot = 1; slot <= 5; slot++) if (c.gear(slot) === id) n++;
+    return n;
+  }
+  /** How many of an item, weapon or piece of armor are in the bag and not worn: what the Items menu shows. */
+  count(id: number): number { return Math.max(0, this.owned(id) - this.worn(id)); }
   setCount(id: number, n: number): void {
-    n = clampInt(n, 0, this.data.max.item);
+    const worn = this.worn(id);
+    this.setOwned(id, clampInt(n, 0, Math.max(0, this.data.max.item - worn)) + worn);
+  }
+  /** One more of a piece of gear in the bag's total (for a piece put on in the editor). */
+  addOwned(id: number, n: number): void { this.setOwned(id, Math.min(this.data.max.item, this.owned(id) + n)); }
+  private setOwned(id: number, n: number): void {
     const e = this.bag.find((o) => asNum(o.contentId) === id);
     if (asNum(e?.count) === n) return;
     if (e && n) { e.count = num(n); this.bag.edit(e); return; }
