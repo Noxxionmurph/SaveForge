@@ -1,6 +1,7 @@
 """Final Fantasy I (Dawn of Souls, GBA): open a save, edit across the tabs, save, and check the file that comes back
 (read by the editor's own code, run in Node): the edits are there and File 1's checksum is right."""
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -28,8 +29,8 @@ with sync_playwright() as p:
     assert page.inner_text('.ff-classes .ff-class-tile.now') == 'Warrior'
     # party: rename, level, poison, swap the weapon, teach a spell
     page.fill('input[aria-label="Name"]', 'Kieron')
-    page.get_by_role('spinbutton', name='Level', exact=True).fill('40')
-    page.get_by_role('spinbutton', name='Level', exact=True).press('Tab')
+    page.get_by_role('spinbutton', name=re.compile(r'^Level')).fill('40')
+    page.get_by_role('spinbutton', name=re.compile(r'^Level')).press('Tab')
     page.click('h4:text-is("Ailment") + .ff-toggles button.ff-toggle:text-is("Poison")')
     assert page.locator('h4:text-is("Ailment") + .ff-toggles button[aria-pressed="true"]').all_inner_texts() == ['Poison']
     page.select_option('label.field:has-text("Weapon") select', label='Excalibur (can’t equip)')

@@ -1,7 +1,7 @@
 // Final Fantasy II (PSP, Anniversary Edition) save model. The decrypted data holds 20 files laid out like Dawn of
 // Souls' (see ../ff2gba/save.ts), with a 0xF40-byte file, character records two bytes shorter (0x7E), Leon's record
-// as a ninth, and the PSP's extra gear; Ff2GbaSave does the rest through PSP_FORMAT. The Soul of Rebirth files after the
-// 20 main ones aren't opened. Checked against a real save and in the game (PPSSPP).
+// as a ninth, and the PSP's extra gear; Ff2GbaSave does the rest through PSP_FORMAT. Soul of Rebirth games are saved in
+// the same 20 files (see PSP_FORMAT.rebirth). Checked against a real save and in the game (PPSSPP).
 
 import { clamp } from '../bytes.ts';
 import { EMPTY_HAND, Ff2GbaSave, KIND as GBA_KIND, PORTRAITS as GBA_PORTRAITS, type Ff2Format } from '../ff2gba/save.ts';
@@ -47,6 +47,8 @@ export const PSP_FORMAT: Ff2Format = {
   keyTerms: { at: 0x6fc, add: 0, count: 0x74f, names: PSP_KEY_TERMS, places: 48 },
   maxGil: MAX_GIL, items: ITEMS, spells: SPELLS, kind: KIND, gearChoices: GEAR_CHOICES, portraits: [...GBA_PORTRAITS, '', 'scott'],
   guestNamesFixed: true,
+  // +0x24 is 3 in Soul of Rebirth files (0 in the main story), checked on a file the game saved there.
+  rebirth: { at: 0x24, value: 3 },
 };
 
 export class Ff2PspSave extends Ff2GbaSave {
