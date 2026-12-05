@@ -1,5 +1,6 @@
 """Final Fantasy (PSP): open a zipped save folder, edit across the tabs, save, and check the zip that comes back: SAVE.BIN
 decrypts (by the editor's own code, run in Node) to the edits, and PARAM.SFO carries SAVE.BIN's new hash."""
+import re
 import io
 import json
 import subprocess
@@ -26,8 +27,8 @@ with sync_playwright() as p:
     assert page.locator('.ff-member').all_inner_texts()[0].startswith('Brom')
     # party: rename, level, swap the weapon, teach a spell
     page.fill('input[aria-label="Name"]', 'Kieron')
-    page.get_by_role('spinbutton', name='Level', exact=True).fill('40')
-    page.get_by_role('spinbutton', name='Level', exact=True).press('Tab')
+    page.get_by_role('spinbutton', name=re.compile(r'^Level')).fill('40')
+    page.get_by_role('spinbutton', name=re.compile(r'^Level')).press('Tab')
     page.select_option('label.field:has-text("Weapon") select', label='Excalibur (can’t equip)')
     page.click('.ff-member >> nth=3')
     page.click('.ff-magic-row .ff-toggle:text-is("Fire")')        # forget Fire, then level 1 has room for Focus
