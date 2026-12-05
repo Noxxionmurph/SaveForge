@@ -711,8 +711,9 @@ Every screen explains itself in plain words, so keep it that way when you add a 
   the game's. Checked in the real game (US disc in PPSSPP's headless build, `scripts/psprun.sh`, 2026-11-05): an edited save
   (a renamed character, HP, a level, gil, Elixirs, Excalibur count) shows the edits on the load screen and in the menus,
   and a save the game then wrote opens in the editor with them intact. PPSSPP doesn't check PARAM.SFO, so a real PSP's
-  check of the redone SFO hashes is still untested. Level and Exp aren't kept in step (the Exp table isn't
-  known yet, and the game levels up after the next battle), the per-level growth numbers are left alone, Japanese names
+  check of the redone SFO hashes is still untested. Level and Exp are kept in step (2026-12-05: on a save the game
+  wrote from a New Game, edited levels and Exp show with the status screen's Next Level matching the table); the
+  per-level growth numbers are left alone, Japanese names
   show as "?", and only the US release is recognised. The Orbs (2026-11-18): copies of a real save with two Orbs cleared
   in each file show those two dark on the load screen and in the menu, the game's own save afterwards keeps them so, and
   Orbs the editor lit again in that saved file show lit.
