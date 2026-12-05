@@ -35,7 +35,7 @@ export const makeFf2Editor = (portrait: (who: string) => HTMLImageElement): Moun
     container.append(...[
       used.length > 1
         ? h('div', { class: 'grid' }, field('Save file', selectInput(
-          used.map((f) => ({ value: f.number, label: `File ${f.number}: ${f.party[0].name || '—'} · ${formatPlayTime(f.playTime)}` })),
+          used.map((f) => ({ value: f.number, label: `File ${f.number}: ${f.party[0]?.name || '—'}${f.rebirth ? ' (Soul of Rebirth)' : ''} · ${formatPlayTime(f.playTime)}` })),
           file.number, (v) => { file = s.files[Number(v) - 1]; render(); })))
         : null,
       tabBar(TABS, tab, (id) => { tab = id; render(); }),
