@@ -299,7 +299,8 @@ tables straight out of its data banks into `tables.ts`.
   Fantasy II files of 0xEB4 bytes from 0x4012. Each file starts with the header's text and a 16-bit checksum (the sum of
   its bytes from 0x24, plus its size); a file that fails it shows as Empty in the game. Save redoes it for every file that
   loaded.
-- **Party**: name (6 full-width letters or digits), class, level, Exp, HP / MP, ailment (KO, stone, poison), the five
+- **Party**: name (6 full-width letters or digits), class, level and Exp (kept in step with the game's table at ROM
+  0x1BE3B8; the status screen's "Next Level" matched it in mGBA, 2026-12-05), HP / MP, ailment (KO, stone, poison), the five
   stats; gear in five slots and spells (three fixed places per spell level, which is how the magic menu lays them out),
   marked when the class can't equip or learn them. The game works out attack, defence and the like again from the gear.
 - **Items**: gil, consumables, weapons, armor and the 36 key items, per file. The bag's cells carry a fourth byte that
@@ -517,8 +518,8 @@ FM_NAME_SEL in the disc's ff1psp.dpk; `scripts/gen-ff1psp-data.mjs` writes them 
 - **Format**: SAVE.BIN is PSP savedata encryption (`src/core/psp/`: the KIRK AES-CBC steps of the chnnlsv module in
   plain TypeScript, with the game's key). PARAM.SFO holds a hash of SAVE.BIN and hashes of itself; Save redoes them all,
   in the order the PSP firmware does. Decrypted it is a 4-byte header and 20 save files of 0x10A4 bytes, with no checksum.
-- **Party**: name (up to 6 letters from the name screen, which has no spaces), class (all 12), level, Exp, HP / MP,
-  fallen, the five stats and magic level; gear in five slots and spells (three per level), marked when the class can't
+- **Party**: name (up to 6 letters from the name screen, which has no spaces), class (all 12), level and Exp (kept in
+  step with the game's table, which needs more Exp than Dawn of Souls from level 11 on), HP / MP, fallen, the five stats and magic level; gear in five slots and spells (three per level), marked when the class can't
   equip or learn them.
 - **Items**: gil, consumables, weapons, armor and the 36 key items, per save file.
 - **Orbs**: one story flag each (Fire bit 3 and Earth bit 1 of +0x6FE, Water bit 5 of +0x6FF, Wind bit 2 of +0x700:

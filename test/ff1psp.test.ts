@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { PLAIN_SIZE, SAVE_BIN_SIZE, openFf1Psp, plausiblePlain } from '../src/core/ff1psp/container.ts';
 import { buildFf1PspPlain, buildFf1PspSample, buildSfo } from '../src/core/ff1psp/sample.ts';
-import { Ff1PspSave, ORB_NAMES, asSaved, canEquipArmor, canEquipWeapon, canLearn, spellLevel } from '../src/core/ff1psp/save.ts';
+import { Ff1PspSave, ORB_NAMES, asSaved, canEquipArmor, canEquipWeapon, canLearn, expForLevel, levelForExp, spellLevel } from '../src/core/ff1psp/save.ts';
 import { ARMOR, SPELLS, WEAPONS } from '../src/core/ff1psp/tables.ts';
 import { decryptSavedata, savedataHash } from '../src/core/psp/savedata.ts';
 import { sfoFileHash, sfoString, updateSfoHashes } from '../src/core/psp/sfo.ts';
@@ -187,4 +187,15 @@ test('a real save folder decrypts, opens and re-encrypts to the same bytes', { s
     for (const sp of c.spells) assert.ok(canLearn(c.cls, sp), `${c.name} ${SPELLS[sp - 1]}`);
   }
   assert.ok(sfoFileHash(sfo, 'SAVE.BIN'));
+});
+
+test('level and Exp stay in step with the PSP table (steeper than Dawn of Souls from level 11)', () => {
+  assert.deepEqual([expForLevel(1), expForLevel(2), expForLevel(11), expForLevel(99)], [0, 14, 2675, 1471455]);
+  assert.equal(levelForExp(2674), 10);
+  assert.equal(levelForExp(2675), 11);
+  const c = new Ff1PspSave(buildFf1PspSample()).files[0].party[0];
+  c.exp = 100_000;
+  assert.equal(c.level, 31);
+  c.level = 50;
+  assert.equal(c.exp, expForLevel(50));
 });

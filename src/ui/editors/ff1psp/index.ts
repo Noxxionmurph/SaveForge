@@ -82,12 +82,15 @@ export const mountFf1PspEditor: MountEditor<Ff1PspSave> = (container, s, host) =
     const fallen = h('input', { type: 'checkbox', checked: c.fallen });
     fallen.addEventListener('change', () => { c.fallen = fallen.checked; edited(); });
 
+    const exp = numberInput(c.exp, 0, MAX_EXP, (v) => { c.exp = v; level.value = String(c.level); edited(); });
+    const level = numberInput(c.level, 1, MAX_LEVEL, (v) => { c.level = v; exp.value = String(c.exp); edited(); });
+
     const basics = h('section', { class: 'card' },
       h('h3', { class: 'ff-sheet-title' }, ff1ClassSprite(c.cls, 'psp', c.fallen ? 'fallen' : ''), h('span', {}, c.name || `Character ${who + 1}`)),
       h('div', { class: 'grid' },
         h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Name'), name, nameNote),
-        field('Level', numberInput(c.level, 1, MAX_LEVEL, (v) => { c.level = v; edited(); })),
-        field('Exp', numberInput(c.exp, 0, MAX_EXP, (v) => { c.exp = v; markDirty(); }), 'Extra Exp turns into level ups after your next battle.'),
+        field('Level', level, 'Stats stay as they are: the game rolls them at each level up.'),
+        field('Exp', exp),
       ),
       h('div', { class: 'grid pair' },
         field('HP', numberInput(c.hp, 0, MAX_HP, (v) => { c.hp = v; edited(); })),
