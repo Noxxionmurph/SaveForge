@@ -8,9 +8,12 @@ import {
 import { NAME_LENGTH, asSaved } from '../../../core/ff3nes/text.ts';
 import type { MountEditor } from '../../../core/types.ts';
 import { clear, field, h, lazySelect, numberInput, selectInput, textInput } from '../../dom.ts';
-import { ff3NesJobSprite, statusBadges, statusIcon } from '../../sprites.ts';
+import { ff3NesJobSprite, statusBadges, statusIcon, ffPose } from '../../sprites.ts';
 import { tabBar, tabPanel } from '../../tabs.ts';
 import { ffHpBar, jobBoard } from '../ff/menu.ts';
+import { ff3NesKindIcon, ffItemField, ffItemIconFile, ffItemPick, ffKindOf } from '../ff/itemIcons.ts';
+
+const icon = (id: number) => ff3NesKindIcon(ITEM_KINDS[id]) ?? ffItemIconFile(itemName(id), ffKindOf(id, KIND), 'ff3');
 
 type Tab = 'party' | 'items';
 const TABS: { id: Tab; label: string }[] = [
@@ -62,7 +65,7 @@ export const mountFf3NesEditor: MountEditor<Ff3NesSave> = (container, s, host) =
         'aria-label': `${nameOf(c)}, ${c.jobName}, level ${c.level}. Edit`,
         onclick: () => { who = i; onPick(); },
       },
-      ff3NesJobSprite(c.job, i, c.has(0x80) ? 'fallen' : ''),
+      ff3NesJobSprite(c.job, i, ffPose(c.has(0x80), c.hp, c.maxHp)),
       h('span', { class: 'ff-name' }, c.name || '—', ...statusBadges(...AILMENTS.filter(([bit]) => c.has(bit)).map(([, n]) => n))),
       h('span', { class: 'ff-class' }, c.jobName),
       h('span', { class: 'ff-lv' }, `L${c.level}`),
@@ -107,7 +110,7 @@ export const mountFf3NesEditor: MountEditor<Ff3NesSave> = (container, s, host) =
     backRow.addEventListener('change', () => { c.backRow = backRow.checked; markDirty(); });
 
     const basics = h('section', { class: 'card' },
-      h('h3', { class: 'ff-sheet-title' }, ff3NesJobSprite(c.job, who, c.has(0x80) ? 'fallen' : ''), h('span', {}, `${nameOf(c)} · ${c.jobName}`)),
+      h('h3', { class: 'ff-sheet-title' }, ff3NesJobSprite(c.job, who, ffPose(c.has(0x80), c.hp, c.maxHp)), h('span', {}, `${nameOf(c)} · ${c.jobName}`)),
       h('div', { class: 'grid' },
         h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Name'), name, nameNote),
         field('Job', jobSelect(c, redraw), shown?.where === 'job' ? shown.text : undefined)),
@@ -170,12 +173,12 @@ export const mountFf3NesEditor: MountEditor<Ff3NesSave> = (container, s, host) =
       const options = [{ value: 0, label: '—' },
         ...(current && !ids.includes(current) ? [{ value: current, label: `${itemName(current)} (can’t equip)` }] : []),
         ...ids.map((id) => ({ value: id, label: itemName(id) }))];
-      const pick = field(label, selectInput(options, current, (v) => {
+      const pick = field(label, ffItemPick(current ? icon(current) : null, selectInput(options, current, (v) => {
         const other = g < 2 ? c.gear(1 - g) : 0;
         c.setGear(g, Number(v));
         if (other && !c.gear(1 - g)) notice = { where: 'gear', text: `${GEAR_SLOTS[1 - g]} emptied: ${itemName(other)} doesn’t go with ${itemName(Number(v))}.` };
         redraw();
-      }));
+      })));
       return g < 2 && isArrow(current)
         ? [pick, field(`${label}: arrows`, numberInput(c.arrows(g), 1, MAX_COUNT, (v) => { c.setArrows(g, v); markDirty(); }))]
         : [pick];
@@ -216,14 +219,14 @@ export const mountFf3NesEditor: MountEditor<Ff3NesSave> = (container, s, host) =
 
   function itemsTab(): Node {
     const places = slot.bag.map(({ id, qty }, i) => {
-      if (KIND.key.includes(id)) return [field(`Place ${i + 1}`, h('span', { class: 'muted' }, itemName(id))), h('span')];
+      if (KIND.key.includes(id)) return [field(`Place ${i + 1}`, ffItemPick(icon(id), h('span', { class: 'muted' }, itemName(id)))), h('span')];
       const options = id && !BAG_OPTIONS.some((o) => o.value === id) ? [{ value: id, label: itemName(id) }, ...BAG_OPTIONS] : BAG_OPTIONS;
       return [
-        field(`Place ${i + 1}`, lazySelect(options, id, (v) => { slot.setAt(i, Number(v), qty || 1); markDirty(); render(); })),
+        field(`Place ${i + 1}`, ffItemPick(id ? icon(id) : null, lazySelect(options, id, (v) => { slot.setAt(i, Number(v), qty || 1); markDirty(); render(); }))),
         field('Count', numberInput(qty, id ? 1 : 0, id ? MAX_COUNT : 0, (v) => { slot.setAt(i, id, v); markDirty(); }, { disabled: !id })),
       ];
     }).flat();
-    const stored = slot.storedIds.map((id) => field(itemName(id), numberInput(slot.stored(id), 0, MAX_COUNT, (v) => { slot.setStored(id, v); markDirty(); if (!v) render(); })));
+    const stored = slot.storedIds.map((id) => ffItemField(itemName(id), icon(id), numberInput(slot.stored(id), 0, MAX_COUNT, (v) => { slot.setStored(id, v); markDirty(); if (!v) render(); })));
     const storeOptions = [{ value: 0, label: 'Give the Fat Chocobo…' }, ...BAG_OPTIONS.filter((o) => o.value && !slot.stored(o.value))];
     return h('div', { class: 'stack' },
       h('section', { class: 'card' },

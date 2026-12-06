@@ -2,16 +2,17 @@
 
 import {
   AILMENTS, BAG_SIZE, CHOCOBO_SIZE, GEAR_SLOTS, JOBS, JOB_CARDS, KO, MAX_COUNT, MAX_EXP, MAX_GIL, MAX_HP, MAX_LEVEL, STAT_KEYS,
-  STAT_LABELS, STORABLE, STORY_ITEMS, SPELLS_PER_LEVEL, canEquip, isArrow, isSpell, itemName, spellLevel, spellSchool, spellsOfLevel,
+  STAT_LABELS, STORABLE, STORY_ITEMS, SPELLS_PER_LEVEL, canEquip, isArrow, isSpell, itemKind, itemName, spellLevel, spellSchool, spellsOfLevel,
   type Ff3DsChar, type Ff3DsSave, type Ff3DsSlot,
 } from '../../../core/ff3ds/save.ts';
 import type { Ff3PspSave } from '../../../core/ff3psp/save.ts';
 import type { MountEditor } from '../../../core/types.ts';
 import { clear, field, h, numberInput, selectInput, textInput } from '../../dom.ts';
 import { itemList } from '../../itemList.ts';
-import { ff3DsJobSprite, statusBadges, statusIcon } from '../../sprites.ts';
+import { ff3DsJobSprite, statusBadges, statusIcon, ffPose } from '../../sprites.ts';
 import { tabBar, tabPanel } from '../../tabs.ts';
 import { ffHpBar, jobBoard } from '../ff/menu.ts';
+import { ff3DsIconFile, ffItemPick } from '../ff/itemIcons.ts';
 
 type Tab = 'party' | 'items';
 const TABS: { id: Tab; label: string }[] = [
@@ -21,6 +22,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 /** What the bag and the Fat Chocobo can hold, in the game's order (items, weapons, armor, then spells). */
 const label = (id: number) => (isSpell(id) ? `${itemName(id)} (${spellSchool(id)} ${spellLevel(id)})` : itemName(id));
+const icon = (id: number) => ff3DsIconFile(itemName(id), itemKind(id));
 const STORE_OPTIONS = STORABLE.map((id) => ({ value: id, label: label(id) }));
 const STAT_SHORT = { str: 'Str', vit: 'Vit', agi: 'Agi', int: 'Int', mnd: 'Mnd' } as const;
 const listed = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
@@ -62,7 +64,7 @@ const ff3Editor = (gearHint: string): MountEditor<Ff3DsSave> => (container, s, h
         'aria-label': `${nameOf(c)}, ${c.jobName}, level ${c.level}. Edit`,
         onclick: () => { who = i; onPick(); },
       },
-      ff3DsJobSprite(c.job, c.hero, c.has(KO) ? 'fallen' : ''),
+      ff3DsJobSprite(c.job, c.hero, ffPose(c.has(KO), c.hp, c.maxHp)),
       h('span', { class: 'ff-name' }, c.name || '—', ...statusBadges(...AILMENTS.filter(([bit]) => c.has(bit)).map(([, n]) => n))),
       h('span', { class: 'ff-class' }, c.jobName),
       h('span', { class: 'ff-lv' }, `L${c.level}`),
@@ -107,7 +109,7 @@ const ff3Editor = (gearHint: string): MountEditor<Ff3DsSave> => (container, s, h
     const locked = JOBS.some((_, j) => !slot.jobOpen(j));
 
     const basics = h('section', { class: 'card' },
-      h('h3', { class: 'ff-sheet-title' }, ff3DsJobSprite(c.job, c.hero, c.has(KO) ? 'fallen' : ''), h('span', {}, `${nameOf(c)} · ${c.jobName}`)),
+      h('h3', { class: 'ff-sheet-title' }, ff3DsJobSprite(c.job, c.hero, ffPose(c.has(KO), c.hp, c.maxHp)), h('span', {}, `${nameOf(c)} · ${c.jobName}`)),
       h('div', { class: 'grid' },
         h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Name'), name, nameNote),
         field('Job', jobSelect(c, redraw), shown?.where === 'job' ? shown.text : locked ? 'Locked jobs open on the Items tab.' : undefined)),
@@ -163,12 +165,12 @@ const ff3Editor = (gearHint: string): MountEditor<Ff3DsSave> => (container, s, h
       const options = [{ value: 0, label: '—' },
         ...(current && !ids.includes(current) ? [{ value: current, label: `${itemName(current)} (can’t equip)` }] : []),
         ...ids.map((id) => ({ value: id, label: itemName(id) }))];
-      const pick = field(name, selectInput(options, current, (v) => {
+      const pick = field(name, ffItemPick(current ? icon(current) : null, selectInput(options, current, (v) => {
         const other = g < 2 ? c.gear(1 - g) : 0;
         c.setGear(g, Number(v));
         if (other && !c.gear(1 - g)) notice = { where: 'gear', text: `${GEAR_SLOTS[1 - g]} emptied: ${itemName(other)} doesn’t go with ${itemName(Number(v))}.` };
         redraw();
-      }));
+      })));
       return g < 2 && isArrow(current)
         ? [pick, field(`${name}: arrows`, numberInput(c.gearCount(g), 1, MAX_COUNT, (v) => { c.setArrows(g, v); markDirty(); }))]
         : [pick];
@@ -208,7 +210,7 @@ const ff3Editor = (gearHint: string): MountEditor<Ff3DsSave> => (container, s, h
 
   function itemsTab(): Node {
     const list = (title: string, items: typeof slot.bag, slots: number) => itemList({
-      title, items, slots, maxCount: MAX_COUNT, options: STORE_OPTIONS, nameOf: label, unique: true, markDirty,
+      title, items, slots, maxCount: MAX_COUNT, options: STORE_OPTIONS, nameOf: label, unique: true, markDirty, ffIcon: icon,
     });
     const keyToggles = (ids: readonly number[]) =>
       h('div', { class: 'ff-toggles' }, ids.map((id) => toggle(itemName(id), slot.hasKeyItem(id), (on) => slot.setKeyItem(id, on))));

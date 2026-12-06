@@ -4,7 +4,7 @@
 import type { BagItem } from '../core/bytes.ts';
 import { clear, h, lazySelect, numberInput, refocusAfterRemove } from './dom.ts';
 import { pickOption } from './picker.ts';
-import { itemIcon, itemIconUrl, setIconSrc } from './sprites.ts';
+import { ffIconImg, ffIconUrl, itemIcon, itemIconUrl, setIconSrc } from './sprites.ts';
 
 export interface ItemListSpec {
   title: string;
@@ -18,6 +18,8 @@ export interface ItemListSpec {
   nameOf(id: number): string;
   /** The item's picture; leave it out for a game without item pictures. */
   spritePath?(id: number): string;
+  /** Final Fantasy: the Pixel Remaster item-type icon's file name (sprites/ff-items), drawn small, instead of a picture. */
+  ffIcon?(id: number): string;
   /** Unused now that the player picks the item; callers still pass it. */
   fresh?(): number;
   /** Items the pocket can only hold once: the add picker leaves out the ones already there. */
@@ -34,11 +36,17 @@ export function itemList(spec: ItemListSpec): HTMLElement {
       h('h3', {}, title, h('span', { class: 'muted count' }, `${items.length}/${slots}`)),
       ...items.map((it, i) => {
         const sprite = spec.spritePath;
-        const icon = sprite ? itemIcon(sprite(it.id)) : null;
-        return h('div', { class: icon ? 'item-row' : 'item-row no-icon' },
+        const ff = spec.ffIcon;
+        const icon = sprite ? itemIcon(sprite(it.id)) : ff ? ffIconImg(ff(it.id)) : null;
+        return h('div', { class: ff ? 'item-row ff-icon' : icon ? 'item-row' : 'item-row no-icon' },
           icon,
           lazySelect(options.some((c) => c.value === it.id) ? options : [{ value: it.id, label: spec.nameOf(it.id) }, ...options],
-            it.id, (v) => { it.id = Number(v); if (icon && sprite) setIconSrc(icon, itemIconUrl(sprite(it.id))); spec.markDirty(); },
+            it.id, (v) => {
+              it.id = Number(v);
+              if (icon && sprite) setIconSrc(icon, itemIconUrl(sprite(it.id)));
+              if (icon && ff) setIconSrc(icon, ffIconUrl(ff(it.id)));
+              spec.markDirty();
+            },
             { 'aria-label': `${title}, item ${i + 1}` }),
           numberInput(it.count, 1, Math.max(spec.maxCount, it.count), (v) => { it.count = v; spec.markDirty(); }, { 'aria-label': `Quantity of item ${i + 1}` }),
           h('button', {

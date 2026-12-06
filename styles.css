@@ -1146,7 +1146,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 @supports (width: round(10px, 3px)) {
   :root { --px1: max(var(--dpx), round(1px, var(--dpx))); --px2: max(var(--dpx), round(2px, var(--dpx))); }
 }
-.mon-icon, .tile-icon, .item-icon, .badge-icon, .ribbon-icon, .pokeblock-icon, .pika-frame, .job-sprite, .status-badge { image-rendering: pixelated; }
+.mon-icon, .tile-icon, .item-icon, .badge-icon, .ribbon-icon, .pokeblock-icon, .pika-frame, .job-sprite, .status-badge, .ff-item-icon { image-rendering: pixelated; }
 .job-sprite.pr { --art: var(--px2); width: calc(18 * var(--art)); height: calc(24 * var(--art)); }
 .job-sprite.prj { --art: var(--px2); width: calc(19 * var(--art)); height: calc(25 * var(--art)); }
 /* A Final Fantasy status icon (10x10 art) after a party member's name, on a small dark chip so its white pixels read on
@@ -1226,7 +1226,19 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
    same height and a class sprite sits whole in the middle of that room. */
 .tile { grid-template-columns: 10px 1fr calc(40 * var(--px2)); min-height: calc(32 * var(--px2) + 14px); }
 .tile-icon.job-sprite { margin: 0; justify-self: center; }
-.ff-member > .job-sprite.fallen { opacity: 0.35; }
+/* Knocked out, a member lies down (30x17); low on HP, they kneel (26x23). In a party window the picture keeps the room a
+   standing one takes (19 art pixels across), so the names don't move: the wider poses spill into the padding beside it. */
+.job-sprite.prk { --art: var(--px2); width: calc(30 * var(--art)); height: calc(17 * var(--art)); }
+.job-sprite.prw { --art: var(--px2); width: calc(26 * var(--art)); height: calc(23 * var(--art)); }
+.ff-member > .job-sprite.prk { margin: 0 calc(-5 * var(--art)) 0 calc(-6 * var(--art)); }
+.ff-member > .job-sprite.prw { margin: 0 calc(-3 * var(--art)) 0 calc(-4 * var(--art)); }
+/* The Pixel Remaster's item-type icons (12x12), white and grey as the game keeps them, before an item's name. */
+.ff-item-icon { --art: var(--px2); width: calc(12 * var(--art)); height: calc(12 * var(--art)); flex: none; vertical-align: middle; }
+/* In a grid of counts the names take the spare height, so every box lines up whether its name wraps or not. */
+.ff-item-name { display: flex; flex: 1; align-items: flex-end; gap: 6px; }
+.ff-item-pick { display: flex; align-items: center; gap: 6px; }
+.ff-item-pick > select { flex: 1; min-width: 0; }
+.item-row.ff-icon { grid-template-columns: 24px 1fr 76px auto; }
 .ff2-spells { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 16px; margin-bottom: 12px; }
 .ff-spell-row { display: flex; gap: 8px; align-items: flex-end; }
 .ff-spell-row > .field { flex: 1; min-width: 0; }
