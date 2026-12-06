@@ -99,7 +99,8 @@ with sync_playwright() as p:
     open_slot(page, 'ff3')
     assert page.inner_text('h1.game-name') == 'Final Fantasy III (Pixel Remaster)'
     sprites = page.eval_on_selector_all('.ff-member img.job-sprite', 'l => l.map((i) => i.getAttribute("src").replace(/^.*sprites\\//, ""))')
-    assert sprites == ['ff3/pr/jobs/warrior.png', 'ff3/pr/jobs/monk.png', 'ff3/pr/jobs/white-mage.png', 'ff3/pr/jobs/black-mage.png'], sprites
+    # Member 4 is KO in the sample save, so it shows the kneeling pose.
+    assert sprites == ['ff3/pr/jobs/warrior.png', 'ff3/pr/jobs/monk.png', 'ff3/pr/jobs/white-mage.png', 'ff3/pr/ko/black-mage.png'], sprites
     assert 'KO' in page.eval_on_selector('.ff-member >> nth=3', 'm => [...m.querySelectorAll("img.status-badge")].map((i) => i.alt).join(",")')
     page.select_option('select[aria-label="Job"]', label='Black Mage')
     note = page.inner_text('label.field:has(select[aria-label="Job"]) .field-hint')
