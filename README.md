@@ -2,7 +2,7 @@
 
 One site, many games. Drop a save on the landing page, the game is detected from the file's structure
 (size, checksums, layout; never a hash, since saves change on every write), and that game's editor is
-lazy-loaded. Currently supported: Pokémon Red / Blue / Yellow, Gold / Silver / Crystal and Ruby / Sapphire / FireRed / LeafGreen / Emerald (English), and Final Fantasy (NES, English; I and II from Dawn of Souls on GBA, US; II on Famicom, English patch; I and II PSP Anniversary Edition, US; I on WonderSwan Color, Japan; II on WonderSwan Color, English patch; III on Famicom, English patch, Nintendo DS, US, and PSP, US).
+lazy-loaded. Currently supported: Pokémon Red / Blue / Yellow, Gold / Silver / Crystal and Ruby / Sapphire / FireRed / LeafGreen / Emerald (English), and Final Fantasy (NES, English; I and II from Dawn of Souls on GBA, US; II on Famicom, English patch; I and II PSP Anniversary Edition, US; I on WonderSwan Color, Japan; II on WonderSwan Color, English patch; III on Famicom, English patch, Nintendo DS, US, and PSP, US; I, II and III Pixel Remaster on Steam).
 Everything is a self-contained "game module", so adding Gen 4–5, more Final Fantasy versions, Mega Man Battle Network, etc. never touches the shell.
 
 ## Look and feel
@@ -18,8 +18,9 @@ the tokens (and that one frame rule) change, in the `data-console` blocks of `st
 `theme: 'nes'` is the NES: grey and black, red buttons, and the deep blue, white-edged windows NES role-playing games
 draw their menus in, in place of an LCD. `theme: 'psp'` is the black PSP with silver buttons, its screens drawn as the
 PSP remake's blue gradient menu windows. `theme: 'nds'` is the silver DS with slate buttons, its screens drawn as Final
-Fantasy III's slate blue menu windows with a silver edge. Add `?console=gbc`, `?console=gba`, `?console=nes`,
-`?console=psp` or `?console=nds` (or `?console=gb`) to the address to preview a theme on every screen.
+Fantasy III's slate blue menu windows with a silver edge. `theme: 'pr'` is a slate grey PC with blue buttons, its screens
+drawn as the Pixel Remasters' royal blue menu windows. Add `?console=gbc`, `?console=gba`, `?console=nes`,
+`?console=psp`, `?console=nds` or `?console=pr` (or `?console=gb`) to the address to preview a theme on every screen.
 Touches borrowed from the games themselves: HP bars use the game's own length and colour rules (`src/core/gen1/hp.ts`, from
 the disassembly in pret/pokered), the review dialog opens with the PLAYER / BADGES / POKÉDEX / TIME window the game shows when you
 save, the open tab has the menu cursor, the big readouts have a two-line frame like the in-game text boxes (on Gen 2 and Gen 3 pages, the frame the save's OPTION menu has chosen, in the game's own art, redrawn as you step through FRAME: `src/ui/windowFrame.ts`, `scripts/extract-frames.py`), the Options card is
@@ -532,6 +533,47 @@ FM_NAME_SEL in the disc's ff1psp.dpk; `scripts/gen-ff1psp-data.mjs` writes them 
   Dawn of Souls' bits, 0x1E bytes before the end of the key items as there). The load screen and the menu both draw the
   Orbs from them, and the game keeps no other copy.
 
+## Final Fantasy I, II and III (Pixel Remaster, Steam)
+
+`src/core/ffpr/` and one page for all three (`src/ui/editors/ffpr/`). Names, starting stats, level tables, who can equip
+what and the Job menu's order come from the games' own master data (CSV tables in the Unity asset bundles under
+`<game>_Data/StreamingAssets/aa/StandaloneWindows64/`, English text from the message bundle), read by
+`scripts/gen-ffpr-data.py` (UnityPy) into `data-ff1.ts`, `data-ff2.ts` and `data-ff3.ts`.
+
+- **Opening**: one save slot, from `Documents\My Games\FINAL FANTASY PR\Steam\<numbers>\` (`FINAL FANTASY II PR`,
+  `FINAL FANTASY III PR`; on a PC whose Documents folder is backed up by OneDrive it's under `OneDrive\Documents`): the
+  files with long scrambled names, which are the same for everyone. Each slot's JSON starts with its number (`"id"`: 1-20
+  are the files, 21 the autosave, 22 the quick save); the folder also holds a list of which slots are in use, the
+  settings and a file shared by all slots (bestiary, scenario flags), which aren't opened. Save gives the file back
+  under exactly that name (`keepFileName` on the module), and the saved dialog says where it goes (`saveSteps`). The
+  names seen so far (the same in all three games): File 1 `ookrbATYovG3tEOXIH4HqWnsv8TrUlRWzM8AlCmW2mk=`, 2
+  `vgU2wnuaPje2Or53Iqs8Mp=Al6sdM+GM04Iymv229Ow=`, 3 `uhHNR4g5QL5twqCc+IhexaltjtBjJnzzcxh5RBSy4G4=`, 4
+  `fmsBRQ+D6YzdjCbBbl7BQuagHyg=7iX3I=EnhccyGDM=`, 5 `NXa+MQ+hiHKlPAHJ6GiVWi2Wk5JR2xQQaQxzhyCbK2E=`, 6
+  `UWtRedIOaeA6ig=8r6DIvxg33X92oMM9P8JBwiag4d0=`, 7 `e1gfNt2iCE2I3yucQ8zfXn0ou+P2=lREb2q7Lqm04Gc=`, 8
+  `6Pf6Ky7e4QBPuKH9EFJ1Iu+BUEz0zNrXdaS8866Gcq0=`, autosave `7nCxyzTwG31W3Zlg70mo751W8ETH1n+Km0dWOzRU84Y=`, quick save
+  `Rl18osV3e9kPX9SMWQj8mqShFpTUmu1lf6Mb=FVVfqk=`; the in-use list is `2E4HxIyL+Mvaahk1GRNNOgKrO4vDSSm72kHLbVt71hg=`.
+  A file copied in shows on the load screen only once its slot is marked in use there.
+- **Format** (`crypto.ts`): an optional UTF-8 BOM, then Base64 of Rijndael with a 256-bit block and key (CBC, zero padding)
+  over raw deflate of UTF-8 JSON, then CR LF (kept as the file had it). Key and IV are PBKDF2-SHA1 of the games' fixed password and salt (as found by the
+  open-source Pixel Remaster save editors in CREDITS.md). `deflate.ts` writes the deflate (fixed Huffman codes), so files
+  come out about a third bigger than the game makes them, which the games read fine. Which game a slot is from is told by what its characters carry (`file.ts`).
+- **JSON** (`json.ts`): the save's inner objects are JSON strings inside JSON strings, several levels deep, and the
+  games' loader is picky, so numbers keep their original text and only documents that changed are written again.
+- **Party** (`save.ts`): name, level and Exp (I, III), HP / Max HP, MP / Max MP (II), Final Fantasy I's spell charges per
+  level, the Status screen's stats (I, II), lasting ailments, and the five equipment slots (marked when the character
+  can't use a piece). The save keeps max HP, MP, stats and charges as what was gained on top of the starting numbers, so
+  the editor adds and subtracts those. II's eight weapon skills (1-16) and spells (16 places, each spell 1-16, kept in
+  step in the three lists the save holds them in); III's job (gear the job can't use goes back to the bag, and the job's
+  own battle commands go in front of the ones every job has), job levels and arrows. HP is 0 only for a fallen character,
+  and a cleared name keeps the old one.
+- **Worn gear is in the bag too**: the bag's count for a weapon or piece of armor includes the ones worn, and the menus
+  leave those out (each worn piece also carries a copy of the bag's count, which the editor keeps in step, and for
+  Final Fantasy III's arrows that copy is how many the hand can shoot). A save with worn gear missing from the bag
+  hangs on "Now Loading", so the editor shows the bag without what's worn, puts a newly worn piece in the bag (or uses a
+  spare from it), and leaves what comes off in the bag, as the Equip menu does. A save that already has worn gear
+  missing from the bag (from another editor) has it put back when it opens.
+- **Items**: gil, consumables, weapons and armor, key items, Final Fantasy I's Orbs, II's key terms and III's jobs handed out.
+
 ## Layout
 
 ```
@@ -724,6 +766,23 @@ Every screen explains itself in plain words, so keep it that way when you add a 
   in each file show those two dark on the load screen and in the menu, the game's own save afterwards keeps them so, and
   Orbs the editor lit again in that saved file show lit.
 
+- Final Fantasy I-III (Pixel Remaster): every slot of a pack of editor-made saves opens and writes back the same JSON,
+  and edits change only what they touch. Final Fantasy I was checked in the Steam game (2026-11-25) with saves the game
+  wrote itself (a new game saved to several files): edited copies load, and the menus show the edits (name, level, Exp,
+  HP, Strength, poison and stone, spell charges, gil, items, a key item, a new weapon and shield, which the Equip menu's
+  Remove All and Optimal then handle, and the Orbs, whose order is the menu's: Fire, Earth, Wind, Water); the game's own
+  save of an edited file keeps the edits. That check found the worn-gear rule above. Final Fantasy II and III were
+  checked the same way (2026-12-06). II (files the game saved on the world map): name, MP, gil, items, a new weapon and
+  shield (Equip's Remove All and Optimal work after), the Sword skill, Fire and Cure learned at levels 3 and 2, poison
+  and a key term all show, and the game's own save keeps them. III (a new game's quick save): Warrior handed out and
+  taken, job level 10, level 10 with its Exp, HP, a Longsword, gil, items and poison all show; the game then works out
+  the level's stats itself. A bow and arrows equipped in the game showed that a hand of arrows carries the bag's whole
+  stack, which the editor now follows (checked again in the game with a second archer and 30 arrows). After the review,
+  III's job change was checked in a battle: a Thief, a Black Mage and a Scholar made in the editor each had their own
+  commands (Steal, Magic, Study and Alchemy). Final Fantasy I's class can't be changed: a save with changed classes
+  (Warrior to Knight, Thief to Black Mage and others) hung on "Now Loading" in the Steam game, so the class picker was
+  taken out. Not editable yet: Final Fantasy I's class and spells, III's spells and stats (the game works the stats out
+  from the job and level), II's evasion and magic defense skills, and who is in the party.
 - Final Fantasy (NES) was checked in the real game (US ROM, which matches the disassembly byte for byte, in the cynes
   emulator, 2026-11-04): a save the game wrote opens and saves back byte for byte; an edited copy (name, level 20, HP,
   Strength, a Long Sword and Iron Armor worn, a Black Belt's nunchuck, a Red Wizard with CURE and FIRE, gold, Heal Potions,
