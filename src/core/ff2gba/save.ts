@@ -75,6 +75,9 @@ export interface Ff2Format {
   /** The game shows guests under their own names whatever the save says (checked on the PSP), so only the four
    * heroes can be renamed. */
   guestNamesFixed?: boolean;
+  /** Byte that marks a Soul of Rebirth file (the PSP's bonus scenario: Minwu, Scott, Josef and Ricard), and its value.
+   * Its party is set by the story, and a first-three place nobody has joined yet holds id 0x0F. */
+  rebirth?: { at: number; value: number };
 }
 
 export const GBA_FORMAT: Ff2Format = {
@@ -127,6 +130,8 @@ export class Ff2GbaChar {
     this.f = f;
     this.o = fileAt + f.chars + index * f.charStride;
   }
+  /** The record's id byte (character id in the low four bits, flags above; 0x0F for an empty place). */
+  get id() { return this.d[this.o + CH.id]; }
   /** Who the record holds (its id, not its place: the PSP's Soul of Rebirth files put Minwu and Scott first). */
   get portrait() { return this.f.portraits[this.d[this.o + CH.id] & 0x0f] ?? this.f.portraits[this.index] ?? 'firion'; }
 
@@ -241,18 +246,21 @@ export class Ff2GbaFile {
   /** Firion, Maria and Guy, and whoever is travelling with them in the fourth place (if anyone). */
   get party(): Ff2GbaChar[] {
     const guest = this.guest;
-    return guest === null ? this.characters.slice(0, 3) : [...this.characters.slice(0, 3), this.characters[guest]];
+    const first = this.characters.slice(0, 3).filter((c) => !this.rebirth || (c.id & 0x0f) !== 0x0f);
+    return guest === null ? first : [...first, this.characters[guest]];
   }
+  /** A Soul of Rebirth file (PSP): its party comes from the story, so the fourth place can't be picked. */
+  get rebirth() { const r = this.f.rebirth; return !!r && this.d[this.at + r.at] === r.value; }
   /** Who is in the fourth place: the character id (and record) 3-8, Minwu ... Leon, or null for nobody. */
   get guest(): number | null {
     const g = this.d[this.at + this.f.guest];
     return isGuest(g) && g < this.f.charCount ? g : null;
   }
-  get canPickGuest() { return this.f.guestPick !== null; }
+  get canPickGuest() { return this.f.guestPick !== null && !this.rebirth; }
   /** Put a guest (3-8) in the fourth place, or nobody (null). */
   setGuest(id: number | null) {
     const pick = this.f.guestPick;
-    if (!pick || id === this.guest || (id !== null && (!isGuest(id) || id >= this.f.charCount))) return;
+    if (!pick || this.rebirth || id === this.guest || (id !== null && (!isGuest(id) || id >= this.f.charCount))) return;
     this.d[this.at + this.f.guest] = id ?? pick.none;
     if (id !== 8) return;
     // Leon: his record has no name until he joins, when it gets the one typed for him at the start.
@@ -322,7 +330,7 @@ export class Ff2GbaSave implements EditableSave {
   summary(): SummaryLine[] {
     return this.usedFiles.map((f) => ({
       label: `FILE ${f.number}`,
-      value: `${f.party[0].name || '—'} · ${f.gil.toLocaleString('en-US')} gil · ${formatPlayTime(f.playTime)}`,
+      value: `${f.party[0]?.name || '—'}${f.rebirth ? ' (Soul of Rebirth)' : ''} · ${f.gil.toLocaleString('en-US')} gil · ${formatPlayTime(f.playTime)}`,
     }));
   }
 

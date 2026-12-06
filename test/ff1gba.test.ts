@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { unwrapSave } from '../src/core/container.ts';
 import { FF1, SRAM_SIZE, checksum, detectDawnOfSouls, fileOk, storedChecksum, writeChecksum } from '../src/core/ff1gba/layout.ts';
 import { buildFf1GbaSample } from '../src/core/ff1gba/sample.ts';
-import { Ff1GbaSave, ORB_NAMES, asSaved, canLearn, spellLevel } from '../src/core/ff1gba/save.ts';
+import { Ff1GbaSave, ORB_NAMES, asSaved, canLearn, expForLevel, levelForExp, spellLevel } from '../src/core/ff1gba/save.ts';
 import { ARMOR, ARMOR_SLOT, KEY_ITEMS, SPELLS, WEAPONS } from '../src/core/ff1gba/tables.ts';
 import { detectGames, openSave } from '../src/core/registry.ts';
 
@@ -164,4 +164,21 @@ test('a real save opens, its gear and spells fit the tables, and it round-trips'
     for (const sp of c.spells) assert.ok(canLearn(c.cls, sp), `${c.name} ${SPELLS[sp - 1]}`);
   }
   assert.deepEqual(s.serialize(), d);
+});
+
+test('level and Exp stay in step (the game status screen\'s Next Level is the table minus Exp)', () => {
+  assert.deepEqual([expForLevel(1), expForLevel(2), expForLevel(11), expForLevel(99)], [0, 14, 2450, 981637]);
+  assert.equal(levelForExp(13), 1);
+  assert.equal(levelForExp(14), 2);
+  assert.equal(levelForExp(9_999_999), 99);
+  const c = new Ff1GbaSave(buildFf1GbaSample()).files[0].party[0];
+  c.exp = 5000;
+  assert.equal(c.level, 13);
+  c.level = 20;
+  assert.equal(c.exp, expForLevel(20));
+  c.exp = expForLevel(20) + 10;
+  c.level = 20; // already inside the level: Exp kept
+  assert.equal(c.exp, expForLevel(20) + 10);
+  c.level = 3;
+  assert.equal(c.exp, 42);
 });

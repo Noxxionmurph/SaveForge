@@ -59,8 +59,16 @@ export function eggIcon(cls = ''): HTMLElement {
 /** Every Final Fantasy I-III party picture is the Pixel Remaster's standing battle sprite (19x25 art pixels, one frame for
  * all), whichever version's save is open, so the three games and all their editors look alike. */
 function prSprite(game: 'ff1' | 'ff2' | 'ff3', file: string, cls2: string): HTMLImageElement {
+  // A fallen member lies down (30x17) and one low on HP kneels (26x23), as in the Pixel Remaster's battles.
+  if (cls2.includes('fallen')) return icon(`${BASE}/${game}/pr/ko/${file}.png`, 30, 17, `job-sprite prk ${cls2}`);
+  if (cls2.includes('weak')) return icon(`${BASE}/${game}/pr/weak/${file}.png`, 26, 23, `job-sprite prw ${cls2}`);
   return icon(`${BASE}/${game}/pr/jobs/${file}.png`, 19, 25, `job-sprite prj ${cls2}`.trim());
 }
+
+/** The pose for a party member's picture: 'fallen' when knocked out, 'weak' (kneeling) at a quarter of their HP or less,
+ *  as the Pixel Remaster's battles draw them, else ''. */
+export const ffPose = (fallen: boolean, hp: number, maxHp: number): string =>
+  fallen ? 'fallen' : hp > 0 && maxHp > 0 && hp * 4 <= maxHp ? 'weak' : '';
 
 /** File names of the twelve Final Fantasy classes' pictures, by class number (Warrior 0 ... Black Wizard 11). */
 const FF1_CLASS_FILES = ['warrior', 'thief', 'monk', 'red-mage', 'white-mage', 'black-mage',
@@ -71,8 +79,9 @@ export function ff1ClassSprite(cls: number, _platform: Ff1Platform, cls2 = ''): 
   return prSprite('ff1', FF1_CLASS_FILES[cls] ?? 'warrior', cls2);
 }
 
-/** A Final Fantasy II character's picture, by first name in lower case ("firion"). Every version of the game uses it. */
-export function ff2Portrait(who: string): HTMLImageElement { return prSprite('ff2', who, ''); }
+/** A Final Fantasy II character's picture, by first name in lower case ("firion"), in a pose from ffPose. Every version of
+ * the game uses it. */
+export function ff2Portrait(who: string, pose = ''): HTMLImageElement { return prSprite('ff2', who, pose); }
 export const ff2NesPortrait = ff2Portrait;
 export const ff2WscPortrait = ff2Portrait;
 export const ff2PspPortrait = ff2Portrait;
@@ -120,6 +129,10 @@ export function statusIcon(name: string | undefined): HTMLImageElement | null {
   const file = STATUS_FILES[(name ?? '').toLowerCase()];
   return file ? icon(`${BASE}/ff-status/${file}.png`, 10, 10, 'status-badge') : null;
 }
+
+/** A Final Fantasy item-type icon (12x12, Pixel Remaster) by file name ("sword", "potion"); see editors/ff/itemIcons.ts. */
+export const ffIconUrl = (file: string) => `${BASE}/ff-items/${file}.png`;
+export const ffIconImg = (file: string): HTMLImageElement => icon(ffIconUrl(file), 12, 12, 'ff-item-icon');
 
 /** Item icon (32x32) from a "<category>/<name>" path. */
 export function itemIcon(path: string, cls = ''): HTMLImageElement {

@@ -300,7 +300,8 @@ tables straight out of its data banks into `tables.ts`.
   Fantasy II files of 0xEB4 bytes from 0x4012. Each file starts with the header's text and a 16-bit checksum (the sum of
   its bytes from 0x24, plus its size); a file that fails it shows as Empty in the game. Save redoes it for every file that
   loaded.
-- **Party**: name (6 full-width letters or digits), class, level, Exp, HP / MP, ailment (KO, stone, poison), the five
+- **Party**: name (6 full-width letters or digits), class, level and Exp (kept in step with the game's table at ROM
+  0x1BE3B8; the status screen's "Next Level" matched it in mGBA, 2026-12-05), HP / MP, ailment (KO, stone, poison), the five
   stats; gear in five slots and spells (three fixed places per spell level, which is how the magic menu lays them out),
   marked when the class can't equip or learn them. The game works out attack, defence and the like again from the gear.
 - **Items**: gil, consumables, weapons, armor and the 36 key items, per file. The bag's cells carry a fourth byte that
@@ -494,7 +495,13 @@ for what the PSP added come from the game's BOOT.BIN.
   PARAM.SFO isn't updated, so only PPSSPP will load it), or the decrypted data.
 - **Format**: decrypted it is 0x20000 bytes: a 0x30-byte header, then 20 save files of 0xF40 bytes, each starting with
   the text "ファイナルファンタジーⅡsave" (Shift-JIS) and a 16-bit checksum at +0x20 worked out as Dawn of Souls does it
-  (the bytes from +0x24 on, plus 0xF40). The Soul of Rebirth files after them aren't opened yet.
+  (the bytes from +0x24 on, plus 0xF40). Soul of Rebirth games are saved in the same 20 files, marked by 3 at +0x24.
+  After the files come two blocks per file that the game writes with every save (20 of 0x278 bytes from 0x13130, then
+  a 0x28-byte header and blocks of 0x25C from 0x16290); one holds the Scott who joins when Soul of Rebirth is started
+  from that file. They're left as they are.
+- **Soul of Rebirth**: the party is Minwu, Scott, Josef and Ricard, set by the story: a place nobody has joined yet holds
+  id 0x0F and isn't shown, and the fourth place can't be picked. Checked in the game (2026-12-05): a Soul of Rebirth game
+  started and saved in PPSSPP, edited (Minwu's and Scott's HP, gil), loads with the edits on the load screen and menu.
 - **Characters**: nine records of 0x7E bytes from file + 0x22, laid out like Dawn of Souls' (Leon is the ninth); the
   fourth place is +0x4A2, the record (3-8) of who is there or 0x0F for nobody, as a new game saves it. Until Leon joins
   his record holds no name; the one typed for him at New Game waits at +0x750, and picking him copies it in. Gil at
@@ -518,8 +525,8 @@ FM_NAME_SEL in the disc's ff1psp.dpk; `scripts/gen-ff1psp-data.mjs` writes them 
 - **Format**: SAVE.BIN is PSP savedata encryption (`src/core/psp/`: the KIRK AES-CBC steps of the chnnlsv module in
   plain TypeScript, with the game's key). PARAM.SFO holds a hash of SAVE.BIN and hashes of itself; Save redoes them all,
   in the order the PSP firmware does. Decrypted it is a 4-byte header and 20 save files of 0x10A4 bytes, with no checksum.
-- **Party**: name (up to 6 letters from the name screen, which has no spaces), class (all 12), level, Exp, HP / MP,
-  fallen, the five stats and magic level; gear in five slots and spells (three per level), marked when the class can't
+- **Party**: name (up to 6 letters from the name screen, which has no spaces), class (all 12), level and Exp (kept in
+  step with the game's table, which needs more Exp than Dawn of Souls from level 11 on), HP / MP, fallen, the five stats and magic level; gear in five slots and spells (three per level), marked when the class can't
   equip or learn them.
 - **Items**: gil, consumables, weapons, armor and the 36 key items, per save file.
 - **Orbs**: one story flag each (Fire bit 3 and Earth bit 1 of +0x6FE, Water bit 5 of +0x6FF, Wind bit 2 of +0x700:
@@ -743,14 +750,15 @@ Every screen explains itself in plain words, so keep it that way when you add a 
   show that party, all 45 key terms show in the game's Key Terms menu, and the game's own save afterwards keeps the
   guest, the terms and their count. The game shows guests (Minwu, Scott and so on) by their own names whatever the save holds, so only
   the four heroes can be renamed. The copy of that save we have carries PARAM.SFO hashes that don't match its own
-  contents, so whether a real PSP accepts the redone ones is untested; Soul of Rebirth files aren't editable.
+  contents, so whether a real PSP accepts the redone ones is untested.
 
 - Final Fantasy (PSP): two real saves decrypt, open and encrypt back to the same bytes, and the editor's SFO hashes match
   the game's. Checked in the real game (US disc in PPSSPP's headless build, `scripts/psprun.sh`, 2026-11-05): an edited save
   (a renamed character, HP, a level, gil, Elixirs, Excalibur count) shows the edits on the load screen and in the menus,
   and a save the game then wrote opens in the editor with them intact. PPSSPP doesn't check PARAM.SFO, so a real PSP's
-  check of the redone SFO hashes is still untested. Level and Exp aren't kept in step (the Exp table isn't
-  known yet, and the game levels up after the next battle), the per-level growth numbers are left alone, Japanese names
+  check of the redone SFO hashes is still untested. Level and Exp are kept in step (2026-12-05: on a save the game
+  wrote from a New Game, edited levels and Exp show with the status screen's Next Level matching the table); the
+  per-level growth numbers are left alone, Japanese names
   show as "?", and only the US release is recognised. The Orbs (2026-11-18): copies of a real save with two Orbs cleared
   in each file show those two dark on the load screen and in the menu, the game's own save afterwards keeps them so, and
   Orbs the editor lit again in that saved file show lit.

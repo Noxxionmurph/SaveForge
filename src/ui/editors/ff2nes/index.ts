@@ -7,9 +7,10 @@ import {
 } from '../../../core/ff2nes/save.ts';
 import type { MountEditor } from '../../../core/types.ts';
 import { clear, field, h, numberInput, selectInput, textInput } from '../../dom.ts';
-import { ff2NesPortrait, ff2WscPortrait } from '../../sprites.ts';
+import { ff2NesPortrait, ff2WscPortrait, ffPose } from '../../sprites.ts';
 import { tabBar, tabPanel } from '../../tabs.ts';
 import { ffHpBar, ffMpBar, ffToggle, guestBoard } from '../ff/menu.ts';
+import { ffItemIconFile, ffItemPick, ffKindOf } from '../ff/itemIcons.ts';
 
 type Tab = 'party' | 'items';
 const TABS: { id: Tab; label: string }[] = [
@@ -29,7 +30,8 @@ const BAG_GROUPS: { label: string; ids: readonly number[] }[] = [
 ];
 const BAG_OPTIONS = BAG_GROUPS.flatMap((g) => g.ids.filter((id) => ITEMS[id]).map((id) => ({ value: id, label: ITEMS[id] })));
 
-const makeEditor = (portrait: (who: string) => HTMLImageElement): MountEditor<Ff2NesSave> => (container, s, host) => {
+const makeEditor = (portrait: (who: string, pose?: string) => HTMLImageElement): MountEditor<Ff2NesSave> => (container, s, host) => {
+  const icon = (id: number) => ffItemIconFile(ITEMS[id] ?? '', ffKindOf(id, KIND), 'ff2');
   const { weaponSkills: WEAPON_SKILLS, bagSize: BAG_SIZE, name: { length: NAME_LENGTH, asSaved } } = s.format;
   let tab: Tab = 'party';
   let slot: Ff2NesSlot = s.usedSlots[0];
@@ -63,7 +65,7 @@ const makeEditor = (portrait: (who: string) => HTMLImageElement): MountEditor<Ff
         'aria-label': `${nameOf(c)}. Edit`,
         onclick: () => { who = i; onPick(); },
       },
-      portrait(c.portrait),
+      portrait(c.portrait, ffPose(c.hp === 0, c.hp, c.maxHp)),
       h('span', { class: 'ff-name' }, nameOf(c)),
       h('span', { class: 'ff-hp' }, `HP ${c.hp}/${c.maxHp}`, ffHpBar(c.hp, c.maxHp)),
       h('span', { class: 'ff-class' }, `MP ${c.mp}/${c.maxMp}`, ffMpBar(c.mp, c.maxMp)))));
@@ -104,7 +106,7 @@ const makeEditor = (portrait: (who: string) => HTMLImageElement): MountEditor<Ff
     }, { 'aria-label': 'Name' });
 
     const basics = h('section', { class: 'card' },
-      h('h3', { class: 'ff-sheet-title' }, portrait(c.portrait), h('span', {}, nameOf(c))),
+      h('h3', { class: 'ff-sheet-title' }, portrait(c.portrait, ffPose(c.hp === 0, c.hp, c.maxHp)), h('span', {}, nameOf(c))),
       h('div', { class: 'grid' }, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Name'), name, nameNote)),
       h('div', { class: 'grid pair' },
         field('HP', numberInput(c.hp, 0, MAX_HP, (v) => { c.hp = v; edited(); })),
@@ -131,7 +133,7 @@ const makeEditor = (portrait: (who: string) => HTMLImageElement): MountEditor<Ff
       const current = c.isEmpty(g) ? 0 : c.gear(g);
       const ids = !current || GEAR_CHOICES[g].includes(current) ? GEAR_CHOICES[g] : [current, ...GEAR_CHOICES[g]];
       const options = [{ value: 0, label: '—' }, ...ids.map((id) => ({ value: id, label: ITEMS[id] || `Item ${id}` }))];
-      return field(label, selectInput(options, current, (v) => { c.setGear(g, Number(v) || (g < 2 ? EMPTY_HAND : 0)); redraw(); }));
+      return field(label, ffItemPick(current ? icon(current) : null, selectInput(options, current, (v) => { c.setGear(g, Number(v) || (g < 2 ? EMPTY_HAND : 0)); redraw(); })));
     });
     return h('section', { class: 'card' },
       h('h3', {}, 'Equipped'),
@@ -160,9 +162,9 @@ const makeEditor = (portrait: (who: string) => HTMLImageElement): MountEditor<Ff
   function itemsTab(): Node {
     const bag = slot.bag;
     const places = bag.map((id, i) => {
-      if (KIND.key.includes(id)) return field(`Place ${i + 1}`, h('span', { class: 'muted' }, ITEMS[id]));
+      if (KIND.key.includes(id)) return field(`Place ${i + 1}`, ffItemPick(icon(id), h('span', { class: 'muted' }, ITEMS[id])));
       const options = [{ value: 0, label: '—' }, ...(id && !BAG_OPTIONS.some((o) => o.value === id) ? [{ value: id, label: ITEMS[id] || `Item ${id}` }] : []), ...BAG_OPTIONS];
-      return field(`Place ${i + 1}`, selectInput(options, id, (v) => { slot.setAt(i, Number(v)); markDirty(); render(); }));
+      return field(`Place ${i + 1}`, ffItemPick(id ? icon(id) : null, selectInput(options, id, (v) => { slot.setAt(i, Number(v)); markDirty(); render(); })));
     });
     const keys = KIND.key.filter((k) => slot.hasKey(k)).map((k) => ITEMS[k]);
     return h('div', { class: 'stack' },

@@ -58,6 +58,8 @@ const ARMOR_JOBS = ARMOR.map((_, i) => jobs(0x19fa74, i));
 const SPELL_JOBS = SPELLS.map((_, i) => rom[0x1a20c2 + i * 2] | (rom[0x1a20c2 + i * 2 + 1] << 6));
 // The save's gear order after the weapon: 0 shield, 1 helmet, 2 body, 3 gloves.
 const ARMOR_SLOT = ARMOR.map((_, i) => (i < 27 ? 2 : i < 41 ? 0 : i < 57 ? 1 : 3));
+// Total Exp to reach levels 2-99: 98 u32 at 0x1BE3B8 (the status screen's "Next Level" matches it in game).
+const EXP_TO_LEVEL = Array.from({ length: 98 }, (_, i) => rom.readUInt32LE(0x1be3b8 + i * 4));
 
 const list = (a) => `[\n${a.map((s) => `  ${JSON.stringify(s)},`).join('\n')}\n]`;
 const nums = (a) => `[${a.join(',')}]`;
@@ -80,6 +82,8 @@ export const ARMOR_JOBS: readonly number[] = ${nums(ARMOR_JOBS)};
 export const SPELL_JOBS: readonly number[] = ${nums(SPELL_JOBS)};
 /** The slot each armor goes in: 0 shield, 1 helmet, 2 body, 3 gloves (the order a character's gear is saved in). */
 export const ARMOR_SLOT: readonly number[] = ${nums(ARMOR_SLOT)};
+/** Total Exp needed to reach level 2, 3, ... 99 (one table for every class). */
+export const EXP_TO_LEVEL: readonly number[] = ${nums(EXP_TO_LEVEL)};
 `;
 writeFileSync(new URL('../src/core/ff1gba/tables.ts', import.meta.url), out);
 console.log('wrote src/core/ff1gba/tables.ts');

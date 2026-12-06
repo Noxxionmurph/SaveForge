@@ -108,6 +108,8 @@ export const JOB_CARDS: readonly number[] = KEY_ITEMS.filter(([, n]) => n.endsWi
 
 export const SCHOOLS = ['White', 'Black', 'Summon'] as const;
 export const itemName = (id: number) => INFO.get(id)?.name ?? `Item ${id}`;
+/** What the item is, for its icon: kind (item, weapon, armor, spell, key) and type (weapon type, armor slot 0-3, spell school). */
+export const itemKind = (id: number): { kind: Kind; type: number } | undefined => INFO.get(id);
 export const isSpell = (id: number) => INFO.get(id)?.kind === 'spell';
 /** Spell level 1-8, or 0 for anything that isn't a spell. */
 export const spellLevel = (id: number) => INFO.get(id)?.level ?? 0;

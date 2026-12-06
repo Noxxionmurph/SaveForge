@@ -6,7 +6,7 @@
 import { clamp } from '../bytes.ts';
 import type { ChangeGroup, EditableSave, SummaryLine } from '../types.ts';
 import { FF1, FILE_COUNT, fileBase, fileOk, writeChecksum } from './layout.ts';
-import { ARMOR, ARMOR_JOBS, ARMOR_SLOT, CONSUMABLES, KEY_ITEMS, SPELLS, SPELL_JOBS, WEAPONS, WEAPON_JOBS } from './tables.ts';
+import { ARMOR, ARMOR_JOBS, ARMOR_SLOT, CONSUMABLES, EXP_TO_LEVEL, KEY_ITEMS, SPELLS, SPELL_JOBS, WEAPONS, WEAPON_JOBS } from './tables.ts';
 
 export const CLASS_NAMES = [
   'Warrior', 'Thief', 'Monk', 'Red Mage', 'White Mage', 'Black Mage',
@@ -57,6 +57,14 @@ const setU32 = (d: Uint8Array, o: number, v: number) => { for (let i = 0; i < 4;
 export const canEquipWeapon = (cls: number, id: number) => id > 0 && !!(WEAPON_JOBS[id - 1] & (1 << cls));
 export const canEquipArmor = (cls: number, id: number) => id > 0 && !!(ARMOR_JOBS[id - 1] & (1 << cls));
 export const canLearn = (cls: number, spell: number) => spell > 0 && !!(SPELL_JOBS[spell - 1] & (1 << cls));
+/** Total Exp a character needs to be at this level (the game's own table). */
+export const expForLevel = (level: number) => (level <= 1 ? 0 : EXP_TO_LEVEL[Math.min(level, MAX_LEVEL) - 2]);
+/** The level a character with this much Exp is at, once the game has caught up. */
+export function levelForExp(exp: number): number {
+  let lv = 1;
+  while (lv < MAX_LEVEL && exp >= EXP_TO_LEVEL[lv - 1]) lv++;
+  return lv;
+}
 export const spellLevel = (spell: number) => (((spell - 1) & 31) >> 2) + 1;
 export const armorFor = (slot: number) => ARMOR.map((_, i) => i + 1).filter((id) => ARMOR_SLOT[id - 1] === slot - 1);
 
@@ -111,9 +119,20 @@ export class Ff1GbaChar {
     else if (this.hp === 0) this.hp = 1;
   }
   get level() { return this.d[this.o + CH.level]; }
-  set level(v: number) { this.d[this.o + CH.level] = clamp(v, 1, MAX_LEVEL); }
+  /** Set the level; Exp moves to the start of it if it was outside it. Stats stay: the game rolls them at level ups. */
+  set level(v: number) {
+    const lv = clamp(v, 1, MAX_LEVEL);
+    this.d[this.o + CH.level] = lv;
+    const e = this.exp;
+    if (e < expForLevel(lv) || (lv < MAX_LEVEL && e >= expForLevel(lv + 1))) setU32(this.d, this.o + CH.exp, expForLevel(lv));
+  }
   get exp() { return u32(this.d, this.o + CH.exp); }
-  set exp(v: number) { setU32(this.d, this.o + CH.exp, clamp(v, 0, MAX_EXP)); }
+  /** Set Exp; the level follows, as it would after the next battle. */
+  set exp(v: number) {
+    const e = clamp(v, 0, MAX_EXP);
+    setU32(this.d, this.o + CH.exp, e);
+    this.d[this.o + CH.level] = levelForExp(e);
+  }
   get hp() { return u16(this.d, this.o + CH.hp); }
   set hp(v: number) { setU16(this.d, this.o + CH.hp, clamp(v, 0, this.maxHp)); }
   get maxHp() { return u16(this.d, this.o + CH.maxHp); }

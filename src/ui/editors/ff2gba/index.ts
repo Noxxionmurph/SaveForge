@@ -7,9 +7,10 @@ import {
 } from '../../../core/ff2gba/save.ts';
 import type { MountEditor } from '../../../core/types.ts';
 import { clear, field, h, numberInput, selectInput, textInput } from '../../dom.ts';
-import { ff2Portrait, ff2PspPortrait } from '../../sprites.ts';
+import { ff2Portrait, ff2PspPortrait, ffPose } from '../../sprites.ts';
 import { tabBar, tabPanel } from '../../tabs.ts';
 import { ffHpBar, ffMpBar, ffToggle, guestBoard } from '../ff/menu.ts';
+import { ffItemField, ffItemIconFile, ffItemPick, ffKindOf } from '../ff/itemIcons.ts';
 
 type Tab = 'party' | 'items' | 'gear';
 const TABS: { id: Tab; label: string }[] = [
@@ -21,8 +22,9 @@ const TABS: { id: Tab; label: string }[] = [
 /** The editor for a version that uses this file layout (see Ff2Format), drawing party members with `portrait`. */
 const HEROES = ['firion', 'maria', 'guy', 'leon'];
 
-export const makeFf2Editor = (portrait: (who: string) => HTMLImageElement): MountEditor<Ff2GbaSave> => (container, s, host) => {
+export const makeFf2Editor = (portrait: (who: string, pose?: string) => HTMLImageElement): MountEditor<Ff2GbaSave> => (container, s, host) => {
   const { items: ITEMS, spells: SPELLS, kind: KIND, gearChoices: GEAR_CHOICES, maxGil: MAX_GIL } = s.format;
+  const icon = (id: number) => ffItemIconFile(ITEMS[id] ?? '', ffKindOf(id, KIND), 'ff2');
   let tab: Tab = 'party';
   let file: Ff2GbaFile = s.usedFiles[0];
   let who = 0;
@@ -35,7 +37,7 @@ export const makeFf2Editor = (portrait: (who: string) => HTMLImageElement): Moun
     container.append(...[
       used.length > 1
         ? h('div', { class: 'grid' }, field('Save file', selectInput(
-          used.map((f) => ({ value: f.number, label: `File ${f.number}: ${f.party[0].name || '—'} · ${formatPlayTime(f.playTime)}` })),
+          used.map((f) => ({ value: f.number, label: `File ${f.number}: ${f.party[0]?.name || '—'}${f.rebirth ? ' (Soul of Rebirth)' : ''} · ${formatPlayTime(f.playTime)}` })),
           file.number, (v) => { file = s.files[Number(v) - 1]; render(); })))
         : null,
       tabBar(TABS, tab, (id) => { tab = id; render(); }),
@@ -54,7 +56,7 @@ export const makeFf2Editor = (portrait: (who: string) => HTMLImageElement): Moun
         'aria-label': `${c.name || `Character ${i + 1}`}. Edit`,
         onclick: () => { who = i; onPick(); },
       },
-      portrait(c.portrait),
+      portrait(c.portrait, ffPose(c.hp === 0, c.hp, c.maxHp)),
       h('span', { class: 'ff-name' }, c.name || '—'),
       h('span', { class: 'ff-hp' }, `HP ${c.hp}/${c.maxHp}`, ffHpBar(c.hp, c.maxHp)),
       h('span', { class: 'ff-class' }, `MP ${c.mp}/${c.maxMp}`, ffMpBar(c.mp, c.maxMp)))));
@@ -95,7 +97,7 @@ export const makeFf2Editor = (portrait: (who: string) => HTMLImageElement): Moun
     }, { 'aria-label': 'Name' });
 
     const basics = h('section', { class: 'card' },
-      h('h3', { class: 'ff-sheet-title' }, portrait(c.portrait), h('span', {}, c.name || `Character ${who + 1}`)),
+      h('h3', { class: 'ff-sheet-title' }, portrait(c.portrait, ffPose(c.hp === 0, c.hp, c.maxHp)), h('span', {}, c.name || `Character ${who + 1}`)),
       s.format.guestNamesFixed && !HEROES.includes(c.portrait)
         ? h('p', { class: 'field-hint' }, 'The game always calls guests by their own names, so only Firion, Maria, Guy and Leon can be renamed.')
         : h('div', { class: 'grid' }, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Name'), name, nameNote)),
@@ -124,7 +126,7 @@ export const makeFf2Editor = (portrait: (who: string) => HTMLImageElement): Moun
       const current = c.gear(g);
       const ids = GEAR_CHOICES[g].includes(current) || c.isEmpty(g) ? GEAR_CHOICES[g] : [current, ...GEAR_CHOICES[g]];
       const options = [{ value: g < 2 ? EMPTY_HAND : 0, label: '—' }, ...ids.map((id) => ({ value: id, label: ITEMS[id] || `Item ${id}` }))];
-      return field(slot, selectInput(options, current, (v) => { c.setGear(g, Number(v)); redraw(); }));
+      return field(slot, ffItemPick(c.isEmpty(g) ? null : icon(current), selectInput(options, current, (v) => { c.setGear(g, Number(v)); redraw(); })));
     });
     return h('section', { class: 'card' },
       h('h3', {}, 'Equipped'),
@@ -191,7 +193,7 @@ export const makeFf2Editor = (portrait: (who: string) => HTMLImageElement): Moun
     const note = h('p', { class: 'field-hint' }, file.bagFull ? `The bag holds ${BAG_SIZE} kinds of thing and is full: set something to 0 to make room.` : '');
     return h('div', {},
       h('div', { class: 'grid compact' }, ids.filter((id) => ITEMS[id]).map((id) =>
-        field(ITEMS[id], numberInput(file.count(id), 0, MAX_ITEM, (v) => { file.setCount(id, v); markDirty(); })))),
+        ffItemField(ITEMS[id], icon(id), numberInput(file.count(id), 0, MAX_ITEM, (v) => { file.setCount(id, v); markDirty(); })))),
       note);
   }
 

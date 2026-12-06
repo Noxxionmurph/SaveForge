@@ -8,7 +8,8 @@ import {
 import { ARMOR, KEY_ITEMS, SPELLS, WEAPONS } from '../../../core/ff1wsc/tables.ts';
 import type { MountEditor } from '../../../core/types.ts';
 import { clear, field, h, numberInput, selectInput, textInput } from '../../dom.ts';
-import { ff1ClassSprite, statusBadges } from '../../sprites.ts';
+import { ff1ClassSprite, statusBadges, ffPose } from '../../sprites.ts';
+import { ffItemField, ffItemIconFile, ffItemPick } from '../ff/itemIcons.ts';
 import { tabBar, tabPanel } from '../../tabs.ts';
 import { classBoard, ffHpBar, statusPicker } from '../ff/menu.ts';
 
@@ -54,7 +55,7 @@ export const mountFf1WscEditor: MountEditor<Ff1WscSave> = (container, s, host) =
         'aria-label': `${c.name || `Character ${i + 1}`}, ${className(c.cls)}, level ${c.level}. Edit`,
         onclick: () => { who = i; onPick(); },
       },
-      ff1ClassSprite(wscSprite(c.cls), 'wsc', c.ailment === 1 ? 'fallen' : ''),
+      ff1ClassSprite(wscSprite(c.cls), 'wsc', ffPose(c.ailment === 1, c.hp, c.maxHp)),
       h('span', { class: 'ff-name' }, c.name || '—', ...statusBadges(AILMENTS.find((a) => a.bit === c.ailment)?.label)),
       h('span', { class: 'ff-class' }, className(c.cls)),
       h('span', { class: 'ff-lv' }, `Lv ${c.level}`),
@@ -83,7 +84,7 @@ export const mountFf1WscEditor: MountEditor<Ff1WscSave> = (container, s, host) =
     }, { 'aria-label': 'Name' });
 
     const basics = h('section', { class: 'card' },
-      h('h3', { class: 'ff-sheet-title' }, ff1ClassSprite(wscSprite(c.cls), 'wsc', c.ailment === 1 ? 'fallen' : ''), h('span', {}, c.name || `Character ${who + 1}`)),
+      h('h3', { class: 'ff-sheet-title' }, ff1ClassSprite(wscSprite(c.cls), 'wsc', ffPose(c.ailment === 1, c.hp, c.maxHp)), h('span', {}, c.name || `Character ${who + 1}`)),
       h('div', { class: 'grid' },
         h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Name'), name, nameNote),
         field('Level', numberInput(c.level, 1, MAX_LEVEL, (v) => { c.level = v; edited(); })),
@@ -117,7 +118,8 @@ export const mountFf1WscEditor: MountEditor<Ff1WscSave> = (container, s, host) =
       const ids = g === 0 ? WEAPONS.map((_, i) => i + 1) : armorFor(g);
       const names = g === 0 ? WEAPONS : ARMOR;
       const options = [{ value: 0, label: '—' }, ...ids.map((id) => ({ value: id, label: c.canWear(g, id) ? names[id - 1] : `${names[id - 1]} (can’t equip)` }))];
-      return field(slot, selectInput(options, c.gear(g), (v) => { c.setGear(g, Number(v)); redraw(); }));
+      return field(slot, ffItemPick(c.gear(g) ? ffItemIconFile(names[c.gear(g) - 1] ?? '', g === 0 ? 'weapon' : 'armor', 'ff1') : null,
+        selectInput(options, c.gear(g), (v) => { c.setGear(g, Number(v)); redraw(); })));
     });
     return h('section', { class: 'card' },
       h('h3', {}, 'Equipped'),
@@ -183,7 +185,7 @@ export const mountFf1WscEditor: MountEditor<Ff1WscSave> = (container, s, host) =
 
   function countGrid(cat: Category): Node {
     return h('div', { class: 'grid compact' }, CATEGORY_NAMES[cat].map((n, i) =>
-      field(n, numberInput(file.count(cat, i + 1), 0, MAX_ITEM, (v) => { file.setCount(cat, i + 1, v); markDirty(); }))));
+      ffItemField(n, ffItemIconFile(n, cat, 'ff1'), numberInput(file.count(cat, i + 1), 0, MAX_ITEM, (v) => { file.setCount(cat, i + 1, v); markDirty(); }))));
   }
 
   /** An on/off button, lit up as a game window when you have it. */

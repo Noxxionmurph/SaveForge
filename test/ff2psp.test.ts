@@ -185,3 +185,26 @@ test('a real save decrypts, opens and re-encrypts to the same bytes', { skip: !r
     assert.deepEqual(sfoFileHash(entry(out, e.name), 'SAVEDATA.SAV'), sfoFileHash(e.data, 'SAVEDATA.SAV'));
   }
 });
+
+test('Soul of Rebirth files (+0x24 = 3): only the people who have joined, and no fourth-member picking (checked in the game)', () => {
+  const plain = buildFf2PspPlain();
+  const at = FILE_BASE;
+  const rec = (i: number) => at + 0x22 + i * 0x7e;
+  plain[at + 0x24] = 3;
+  plain[rec(0) + 2] = 0x03; // Minwu
+  plain[rec(1) + 2] = 0x8a; // Scott, back row
+  plain[rec(2) + 2] = 0x0f; // Josef hasn't joined yet
+  plain[at + 0x4a2] = 0x0f;
+  PSP_FORMAT.writeChecksum(plain, at);
+  const s = new Ff2PspSave(plain);
+  const f = s.usedFiles[0];
+  assert.ok(f.rebirth);
+  assert.deepEqual(f.party.map((c) => c.index), [0, 1]);
+  assert.equal(f.party[1].portrait, 'scott');
+  assert.ok(!f.canPickGuest);
+  f.setGuest(5);
+  assert.equal(f.guest, null);
+  f.party[0].maxHp = 4321;
+  assert.equal(new Ff2PspSave(s.serialize()).usedFiles[0].party[0].maxHp, 4321);
+  assert.ok(!new Ff2PspSave(buildFf2PspPlain()).usedFiles[0].rebirth);
+});

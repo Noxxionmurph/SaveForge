@@ -24,6 +24,7 @@ KINDS = {
     'Pokéblock': ('img.pokeblock-icon', True, 'big'),
     'Final Fantasy class': ('img.job-sprite', True, None),
     'status icon': ('img.status-badge', True, None),
+    'Final Fantasy item icon': ('img.ff-item-icon', True, None),
     'type icon': ('img.type-icon', False, 24),
     'shiny mark': ('img.shiny-icon', False, 16),
     '♂/♀': ('svg.gender-icon', False, '0.75em'),
