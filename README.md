@@ -566,7 +566,8 @@ what and the Job menu's order come from the games' own master data (CSV tables i
   each spell 1-16, kept in step in the three lists the save holds them in); III's job (gear the job can't use goes back to
   the bag), job levels and arrows.
 - **Worn gear is in the bag too**: the bag's count for a weapon or piece of armor includes the ones worn, and the menus
-  leave those out (each worn piece also carries a copy of the bag's count). A save with worn gear missing from the bag
+  leave those out (each worn piece also carries a copy of the bag's count, which the editor keeps in step, and for
+  Final Fantasy III's arrows that copy is how many the hand can shoot). A save with worn gear missing from the bag
   hangs on "Now Loading", so the editor shows the bag without what's worn, puts a newly worn piece in the bag (or uses a
   spare from it), and leaves what comes off in the bag, as the Equip menu does.
 - **Items**: gil, consumables, weapons and armor, key items, Final Fantasy I's Orbs, II's key terms and III's jobs handed out.
@@ -768,8 +769,13 @@ Every screen explains itself in plain words, so keep it that way when you add a 
   wrote itself (a new game saved to several files): edited copies load, and the menus show the edits (name, level, Exp,
   HP, Strength, poison and stone, spell charges, gil, items, a key item, a new weapon and shield, which the Equip menu's
   Remove All and Optimal then handle, and the Orbs, whose order is the menu's: Fire, Earth, Wind, Water); the game's own
-  save of an edited file keeps the edits. That check found the worn-gear rule above. Final Fantasy II and III still
-  need the same check. Not editable yet: Final Fantasy I's spells, III's spells and stats (the game works the stats out
+  save of an edited file keeps the edits. That check found the worn-gear rule above. Final Fantasy II and III were
+  checked the same way (2026-12-06). II (files the game saved on the world map): name, MP, gil, items, a new weapon and
+  shield (Equip's Remove All and Optimal work after), the Sword skill, Fire and Cure learned at levels 3 and 2, poison
+  and a key term all show, and the game's own save keeps them. III (a new game's quick save): Warrior handed out and
+  taken, job level 10, level 10 with its Exp, HP, a Longsword, gil, items and poison all show; the game then works out
+  the level's stats itself. A bow and arrows equipped in the game showed that a hand of arrows carries the bag's whole
+  stack, which the editor now follows (checked again in the game with a second archer and 30 arrows). Not editable yet: Final Fantasy I's spells, III's spells and stats (the game works the stats out
   from the job and level), II's evasion and magic defense skills, and who is in the party.
 - Final Fantasy (NES) was checked in the real game (US ROM, which matches the disassembly byte for byte, in the cynes
   emulator, 2026-11-04): a save the game wrote opens and saves back byte for byte; an edited copy (name, level 20, HP,
