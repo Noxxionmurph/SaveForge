@@ -8,7 +8,8 @@ import { ARMOR, CONSUMABLES, KEY_ITEMS, SPELLS, WEAPONS } from '../../../core/ff
 import { NAME_LENGTH, asSaved } from '../../../core/ff1nes/text.ts';
 import type { MountEditor } from '../../../core/types.ts';
 import { clear, field, h, numberInput, selectInput, textInput } from '../../dom.ts';
-import { ff1ClassSprite, statusBadges } from '../../sprites.ts';
+import { ff1ClassSprite, statusBadges, ffPose } from '../../sprites.ts';
+import { ffItemField, ffItemIconFile, ffItemPick } from '../ff/itemIcons.ts';
 import { tabBar, tabPanel } from '../../tabs.ts';
 import { classBoard, ffHpBar, statusPicker } from '../ff/menu.ts';
 
@@ -47,7 +48,7 @@ export const mountFf1NesEditor: MountEditor<Ff1NesSave> = (container, s, host) =
         'aria-label': `${c.name || `Character ${i + 1}`}, ${CLASS_NAMES[c.cls]}, level ${c.level}. Edit`,
         onclick: () => { who = i; onPick(); },
       },
-      ff1ClassSprite(c.cls, 'nes', c.ailment === 1 ? 'fallen' : ''),
+      ff1ClassSprite(c.cls, 'nes', ffPose(c.ailment === 1, c.hp, c.maxHp)),
       h('span', { class: 'ff-name' }, c.name || '—', ...statusBadges(AILMENTS[c.ailment])),
       h('span', { class: 'ff-class' }, CLASS_NAMES[c.cls]),
       h('span', { class: 'ff-lv' }, `L${c.level}`),
@@ -78,7 +79,7 @@ export const mountFf1NesEditor: MountEditor<Ff1NesSave> = (container, s, host) =
     const level = numberInput(c.level, 1, MAX_LEVEL, (v) => { c.setLevel(v); exp.value = String(c.exp); edited(); });
 
     const basics = h('section', { class: 'card' },
-      h('h3', { class: 'ff-sheet-title' }, ff1ClassSprite(c.cls, 'nes', c.ailment === 1 ? 'fallen' : ''), h('span', {}, c.name || `Character ${who + 1}`)),
+      h('h3', { class: 'ff-sheet-title' }, ff1ClassSprite(c.cls, 'nes', ffPose(c.ailment === 1, c.hp, c.maxHp)), h('span', {}, c.name || `Character ${who + 1}`)),
       h('div', { class: 'grid' },
         h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Name'), name, nameNote),
         field('Level', level, 'Stats stay as they are: the game rolls them at each level up.'),
@@ -123,11 +124,11 @@ export const mountFf1NesEditor: MountEditor<Ff1NesSave> = (container, s, host) =
       const worn = h('input', { type: 'checkbox', checked: g.equipped, disabled: !g.id || (!allowed(g.id) && !g.equipped), 'aria-label': `Wear ${label}` });
       worn.addEventListener('change', () => { c.setGear(kind, slot, { id: g.id, equipped: worn.checked }); redraw(); });
       return h('div', { class: 'ff-gear-row' },
-        selectInput(options, g.id, (v) => {
+        ffItemPick(g.id ? ffItemIconFile(names[g.id - 1] ?? '', kind, 'ff1') : null, selectInput(options, g.id, (v) => {
           const id = Number(v);
           c.setGear(kind, slot, { id, equipped: g.equipped && id !== 0 && allowed(id) });
           redraw();
-        }, { 'aria-label': label }),
+        }, { 'aria-label': label })),
         h('label', { class: 'ff-worn' }, worn, 'Worn'));
     });
     return h('section', { class: 'card' }, h('h3', {}, kind === 'weapon' ? 'Weapons' : 'Armor'), ...rows);
@@ -168,7 +169,7 @@ export const mountFf1NesEditor: MountEditor<Ff1NesSave> = (container, s, host) =
       h('section', { class: 'card' },
         h('h3', {}, 'Gold and items'),
         h('div', { class: 'grid' }, field('Gold', gold)),
-        h('div', { class: 'grid compact' }, CONSUMABLES.map((n, i) => field(n, numberInput(s.count(i), 0, MAX_ITEM, (v) => { s.setCount(i, v); markDirty(); })))),
+        h('div', { class: 'grid compact' }, CONSUMABLES.map((n, i) => ffItemField(n, ffItemIconFile(n, 'item', 'ff1'), numberInput(s.count(i), 0, MAX_ITEM, (v) => { s.setCount(i, v); markDirty(); })))),
         h('div', { class: 'button-row' },
           h('button', { onclick: () => { s.gold = MAX_GOLD; CONSUMABLES.forEach((_, i) => s.setCount(i, MAX_ITEM)); markDirty(); render(); } }, 'Max gold and items'))),
       h('section', { class: 'card' },
