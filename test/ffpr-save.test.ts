@@ -48,6 +48,14 @@ test('an untouched save writes back the same JSON, and an edit changes only what
 });
 
 /** Every piece someone wears is in the bag's total, as the game needs. */
+/** The count field of every equipment entry holding a piece, as written. */
+function rawCounts(s: PrSave, gear: number): number[] {
+  const user = JSON.parse(JSON.parse(jsonOf(s.serialize())).userData);
+  return JSON.parse(user.ownedCharacterList).target.flatMap((c: string) =>
+    JSON.parse(JSON.parse(c).equipmentList).values.map((v: string) => JSON.parse(v)).filter((e: { contentId: number }) => e.contentId === gear)
+      .map((e: { count: number }) => e.count));
+}
+
 function wornInBag(s: PrSave): void {
   for (const c of s.chars) for (let slot = 1; slot <= 5; slot++) {
     const g = c.gear(slot);
@@ -163,6 +171,7 @@ test('Final Fantasy III: job change sends gear back to the bag, job levels, jobs
   arc.setGear(1, id(FF3.gear, 'Bow'));
   arc.setGear(2, id(FF3.gear, 'Iron Arrow'));
   arc.setGearCount(2, 55);
+  assert.equal(s.count(id(FF3.gear, 'Iron Arrow')), 54, 'the Items menu leaves out the one in a hand');
   const r = reopen(s);
   const [l2, a2] = r.members;
   assert.equal(l2.jobName, 'Black Mage');
@@ -170,6 +179,21 @@ test('Final Fantasy III: job change sends gear back to the bag, job levels, jobs
   assert.ok(r.jobOpen(ninja) && !r.jobOpen(FF3.jobs.indexOf('Warrior') + 1) && r.jobOpen(FF3.jobs.indexOf('Monk') + 1));
   assert.equal(l2.jobLevel(ninja), 1, 'everyone gets an entry for a job handed out');
   assert.deepEqual([a2.gear(1), a2.gear(2), a2.gearCount(2)], [id(FF3.gear, 'Bow'), id(FF3.gear, 'Iron Arrow'), 55]);
+  assert.deepEqual(rawCounts(r, id(FF3.gear, 'Iron Arrow')), [55], 'the hand carries the bag total, as the game writes it');
+  wornInBag(r);
+});
+
+test('worn pieces carry the bag total, and follow it when it changes', () => {
+  const s = new PrSave(buildSample(FF1).data, FF1);
+  const [a, b] = s.members;
+  const sword = id(FF1.gear, 'Mythril Sword');
+  a.setGear(1, sword);
+  b.setGear(1, sword);
+  assert.equal(s.owned(sword), 2);
+  s.setCount(sword, 3); // three spare, five in all
+  const r = reopen(s);
+  assert.equal(r.count(sword), 3);
+  assert.deepEqual(rawCounts(r, sword), [5, 5]);
   wornInBag(r);
 });
 

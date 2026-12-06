@@ -59,8 +59,6 @@ export const FF2_SPELL_SLOTS = 16;
 export const FF2_SKILL_MAX = 16;
 /** Final Fantasy I's spell charges per spell level top out at 9. */
 export const FF1_MAX_CHARGES = 9;
-/** Arrows put in a hand come as a stack of this many. */
-export const ARROW_STACK = 20;
 /** abilityDictionary key for the Magic command (Final Fantasy II). */
 const MAGIC_COMMAND = 3;
 
@@ -253,19 +251,30 @@ export class PrChar {
     if (!node || this.gear(slot) === id) return;
     if (id && this.s.count(id) < 1) this.s.addOwned(id, 1);
     node.obj.contentId = num(id || this.data.empty[slot - 1]);
-    // The game copies the bag's total for the piece in here.
-    node.obj.count = num(id && this.s.isArrow(id) ? ARROW_STACK : Math.max(1, this.s.owned(id || this.data.empty[slot - 1])));
+    // The game copies the bag's total for the piece in here (for arrows too: a hand of arrows draws on the whole stack).
+    node.obj.count = num(Math.max(1, this.s.owned(id || this.data.empty[slot - 1])));
     node.touch();
     if (slot <= 2 && id && this.s.gearInfo(id)?.[5]) this.setGear(3 - slot, 0);
     const other = slot <= 2 ? this.gear(3 - slot) : 0;
     if (slot <= 2 && id && other && this.s.gearInfo(other)?.[5]) this.setGear(3 - slot, 0);
   }
-  /** How many are equipped in a slot: the arrows in a Final Fantasy III quiver, 1 for anything else. */
-  gearCount(slot: number): number { return this.gear(slot) ? Math.max(1, asNum(this.gearNode(slot)?.obj.count)) : 0; }
+  /**
+   * The arrows a Final Fantasy III hand can shoot: the game counts the whole stack in the bag (the Items menu shows it less
+   * the ones in hands), so this is the bag's total and changing it changes the bag. Checked in the Steam game.
+   */
+  gearCount(slot: number): number { const id = this.gear(slot); return id ? Math.max(1, this.s.owned(id)) : 0; }
   setGearCount(slot: number, n: number): void {
-    const node = this.gearNode(slot);
-    if (!node || !this.gear(slot)) return;
-    this.setNum(node, 'count', clampInt(n, 1, this.data.max.item));
+    const id = this.gear(slot);
+    if (!id) return;
+    const worn = this.s.worn(id);
+    this.s.setCount(id, clampInt(n, Math.max(1, worn), this.data.max.item) - worn);
+  }
+  /** Copy a new bag total into the slots holding that piece, as the game does when it saves. */
+  syncCount(id: number, total: number): void {
+    for (let slot = 1; slot <= 5; slot++) {
+      const node = this.gearNode(slot);
+      if (node && asNum(node.obj.contentId) === id) this.setNum(node, 'count', Math.max(1, total));
+    }
   }
   /**
    * Change class (Final Fantasy I) or job (III). In III, gear the new job can't use goes back to the bag, as the Job
@@ -516,13 +525,16 @@ export class PrSave implements EditableSave {
   private setOwned(id: number, n: number): void {
     const e = this.bag.find((o) => asNum(o.contentId) === id);
     if (asNum(e?.count) === n) return;
-    if (e && n) { e.count = num(n); this.bag.edit(e); return; }
-    if (e) { this.bag.remove(e); return; }
-    this.bag.push({ contentId: num(id), count: num(n) });
-    // The bag's sort order lists every item ever held; a new one goes on the end.
-    const sort = this.doc.open(this.u, 'normalOwnedItemSortIdList', this.user);
-    const ids = arr(sort.obj.target);
-    if (!ids.some((v) => asNum(v) === id)) { sort.obj.target = [...ids, num(id)]; sort.touch(); }
+    if (e && n) { e.count = num(n); this.bag.edit(e); }
+    else if (e) this.bag.remove(e);
+    else {
+      this.bag.push({ contentId: num(id), count: num(n) });
+      // The bag's sort order lists every item ever held; a new one goes on the end.
+      const sort = this.doc.open(this.u, 'normalOwnedItemSortIdList', this.user);
+      const ids = arr(sort.obj.target);
+      if (!ids.some((v) => asNum(v) === id)) { sort.obj.target = [...ids, num(id)]; sort.touch(); }
+    }
+    if (n) for (const c of this.chars) c.syncCount(id, n);
   }
 
   private get keys(): EntryList { return this._keys ??= this.track(new EntryList(this.doc.open(this.u, 'importantOwendItemList', this.user))); }
@@ -619,10 +631,7 @@ function describeChanges(b: PrSave, a: PrSave): ChangeGroup[] {
     for (const st of STATS[d.game]) diff(st.label, cb.stat(st.key), ca.stat(st.key));
     for (const id of ca.conditions) if (!cb.hasCondition(id)) lines.push(`Now ${condName(id) === 'KO' ? 'KO' : condName(id).toLowerCase()}`);
     for (const id of cb.conditions) if (!ca.hasCondition(id)) lines.push(`Cured of ${condName(id) === 'KO' ? 'KO' : condName(id).toLowerCase()}`);
-    for (const slot of SLOT_ORDER) {
-      diff(SLOT_NAMES[d.game][slot - 1], gearName(cb.gear(slot)), gearName(ca.gear(slot)));
-      if (cb.gear(slot) === ca.gear(slot) && a.isArrow(ca.gear(slot))) diff(`${SLOT_NAMES[d.game][slot - 1]} arrows`, cb.gearCount(slot), ca.gearCount(slot));
-    }
+    for (const slot of SLOT_ORDER) diff(SLOT_NAMES[d.game][slot - 1], gearName(cb.gear(slot)), gearName(ca.gear(slot)));
     if (d.game === 'ff2') {
       for (const sk of FF2_SKILLS) diff(sk.label, cb.skillLevel(sk.key), ca.skillLevel(sk.key));
       (d.spellGroups ?? []).forEach(([, , name], g) => {

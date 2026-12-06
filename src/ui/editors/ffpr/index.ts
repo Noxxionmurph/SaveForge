@@ -3,7 +3,7 @@
 // game. Loaded lazily by the shell via the game modules.
 
 import {
-  ARROW_STACK, FF1_MAX_CHARGES, FF2_SKILLS, FF2_SKILL_MAX, FF2_SPELL_SLOTS, NAME_LENGTH, ORB_NAMES, SLOT_NAMES, SLOT_ORDER, STATS,
+  FF1_MAX_CHARGES, FF2_SKILLS, FF2_SKILL_MAX, FF2_SPELL_SLOTS, NAME_LENGTH, ORB_NAMES, SLOT_NAMES, SLOT_ORDER, STATS,
   type PrChar, type PrSave,
 } from '../../../core/ffpr/save.ts';
 import type { MountEditor } from '../../../core/types.ts';
@@ -199,15 +199,13 @@ export const mountPrEditor: MountEditor<PrSave> = (container, s, host) => {
       const name = SLOT_NAMES[game][slot - 1];
       const pick = field(name, selectInput(options, current, (v) => { c.setGear(slot, Number(v)); changed(); }));
       return s.isArrow(current)
-        ? [pick, field(`${name}: arrows`, numberInput(c.gearCount(slot), 1, d.max.item, (v) => { c.setGearCount(slot, v); markDirty(); }))]
+        ? [pick, field(`${name}: arrows (all you own)`, numberInput(c.gearCount(slot), 1, d.max.item, (v) => { c.setGearCount(slot, v); markDirty(); }))]
         : [pick];
     });
     return h('section', { class: 'card' },
       h('h3', {}, 'Equipped'),
       h('div', { class: 'grid' }, rows),
-      h('p', { class: 'field-hint' }, game === 'ff3'
-        ? `What comes off goes back in the bag. Arrows come ${ARROW_STACK} to a hand.`
-        : 'What comes off goes back in the bag.'));
+      h('p', { class: 'field-hint' }, 'What comes off goes back in the bag.'));
   }
 
   // ---------- items ----------
