@@ -10,7 +10,7 @@ import type { MountEditor } from '../../../core/types.ts';
 import { clear, field, h, numberInput, selectInput, textInput } from '../../dom.ts';
 import { ff1ClassSprite, ff2Portrait, ff3JobSpriteByName, statusBadges, statusIcon } from '../../sprites.ts';
 import { tabBar, tabPanel } from '../../tabs.ts';
-import { classBoard, ffHpBar, ffMpBar, jobBoard } from '../ff/menu.ts';
+import { ffHpBar, ffMpBar, jobBoard } from '../ff/menu.ts';
 
 type Tab = 'party' | 'items' | 'gear';
 const TABS: { id: Tab; label: string }[] = [
@@ -100,7 +100,7 @@ export const mountPrEditor: MountEditor<PrSave> = (container, s, host) => {
         game === 'ff2' ? null : field('Exp', numberInput(c.exp, 0, d.max.exp, (v) => { c.exp = v; markDirty(); }), 'Extra Exp turns into level ups after your next battle.'),
         game === 'ff3' ? field('Job', jobSelect(c, changed), notice || undefined) : null),
       h('div', { class: 'grid pair' },
-        field('HP', numberInput(c.hp, 0, d.max.hp, (v) => { c.hp = v; changed(); })),
+        field('HP', numberInput(c.hp, c.minHp, c.fallen ? 0 : d.max.hp, (v) => { c.hp = v; changed(); })),
         field('Max HP', numberInput(c.maxHp, c.minMaxHp, d.max.hp, (v) => { c.maxHp = v; changed(); })),
         game === 'ff2' ? field('MP', numberInput(c.mp, 0, d.max.mp, (v) => { c.mp = v; changed(); })) : null,
         game === 'ff2' ? field('Max MP', numberInput(c.maxMp, c.minMaxMp, d.max.mp, (v) => { c.maxMp = v; changed(); })) : null),
@@ -122,10 +122,6 @@ export const mountPrEditor: MountEditor<PrSave> = (container, s, host) => {
         h('button', { onclick: () => { c.restore(); changed(); } }, game === 'ff2' ? 'Restore HP and MP' : 'Restore HP and status')),
     );
     const cards: Node[] = [basics];
-    if (game === 'ff1') {
-      cards.push(h('section', { class: 'card' }, h('h3', {}, 'Class'),
-        classBoard(d.jobOrder.map((id) => ({ id, name: d.jobs[id - 1] })), c.job, (id) => sprite(c, id), (id) => { c.changeJob(id); changed(); })));
-    }
     if (game === 'ff3') cards.push(jobLevelsCard(c));
     if (game === 'ff2') cards.push(skillsCard(c), spellsCard(c, changed));
     cards.push(gearCard(c, changed));
@@ -145,12 +141,16 @@ export const mountPrEditor: MountEditor<PrSave> = (container, s, host) => {
       h('p', { class: 'field-hint' }, 'Casts left now, and the most.'));
   }
 
+  /** Says which pieces a job change sent back to the bag. */
+  function movedNotice(c: PrChar, moved: number[]): void {
+    notice = moved.length ? `${moved.map(gearName).join(', ')} went to the bag: a ${c.jobName} can’t use ${moved.length > 1 ? 'them' : 'it'}.` : '';
+  }
+
   /** Final Fantasy III's Job menu: the jobs handed out so far. Gear the new job can't use goes to the bag. */
   function jobSelect(c: PrChar, changed: () => void): HTMLSelectElement {
     const options = d.jobOrder.filter((id) => id === c.job || s.jobOpen(id)).map((id) => ({ value: id, label: d.jobs[id - 1] }));
     return selectInput(options, c.job, (v) => {
-      const moved = c.changeJob(Number(v));
-      notice = moved.length ? `${moved.map(gearName).join(', ')} went to the bag: a ${c.jobName} can’t use ${moved.length > 1 ? 'them' : 'it'}.` : '';
+      movedNotice(c, c.changeJob(Number(v)));
       changed();
     }, { 'aria-label': 'Job' });
   }
@@ -258,7 +258,8 @@ export const mountPrEditor: MountEditor<PrSave> = (container, s, host) => {
 
   function countGrid(list: [number, string][]): Node {
     return h('div', { class: 'grid compact' }, list.map(([id, name]) =>
-      field(name, numberInput(s.count(id), 0, d.max.item, (v) => { s.setCount(id, v); markDirty(); }))));
+      // Worn pieces count towards the bag's limit too.
+      field(name, numberInput(s.count(id), 0, Math.max(0, d.max.item - s.worn(id)), (v) => { s.setCount(id, v); markDirty(); }))));
   }
 
   /** An on/off button, lit up as a game window when it's on. */

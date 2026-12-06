@@ -3,12 +3,13 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { detectGames } from '../src/core/registry.ts';
-import { openPrFile } from '../src/core/ffpr/crypto.ts';
+import { openPrFile, sealPrFile } from '../src/core/ffpr/crypto.ts';
 import { DATA as FF1 } from '../src/core/ffpr/data-ff1.ts';
 import { DATA as FF2 } from '../src/core/ffpr/data-ff2.ts';
 import { DATA as FF3 } from '../src/core/ffpr/data-ff3.ts';
 import type { PrData } from '../src/core/ffpr/data.ts';
 import { openPr } from '../src/core/ffpr/file.ts';
+import { Doc } from '../src/core/ffpr/json.ts';
 import { buildSample } from '../src/core/ffpr/sample.ts';
 import { ORB_NAMES, PrSave, levelFor } from '../src/core/ffpr/save.ts';
 
@@ -56,6 +57,26 @@ function rawCounts(s: PrSave, gear: number): number[] {
       .map((e: { count: number }) => e.count));
 }
 
+/** Each character's commandList, as written. */
+function commands(s: PrSave): number[][] {
+  const user = JSON.parse(JSON.parse(jsonOf(s.serialize())).userData);
+  return JSON.parse(user.ownedCharacterList).target.map((c: string) => JSON.parse(JSON.parse(c).commandList).target);
+}
+
+/** Whether a slot, as written, has a worn piece that the bag doesn't hold enough of. */
+function wornMissing(json: string, d: PrData): boolean {
+  const user = JSON.parse(JSON.parse(json).userData);
+  const bag = new Map<number, number>(JSON.parse(user.normalOwnedItemList).target.map((e: string) => JSON.parse(e)).map((e: { contentId: number; count: number }) => [e.contentId, e.count]));
+  const worn = new Map<number, number>();
+  for (const c of JSON.parse(user.ownedCharacterList).target.map((x: string) => JSON.parse(x))) {
+    JSON.parse(c.equipmentList).values.forEach((v: string, i: number) => {
+      const id = JSON.parse(v).contentId;
+      if (id !== d.empty[i]) worn.set(id, (worn.get(id) ?? 0) + 1);
+    });
+  }
+  return [...worn].some(([id, n]) => (bag.get(id) ?? 0) < n);
+}
+
 function wornInBag(s: PrSave): void {
   for (const c of s.chars) for (let slot = 1; slot <= 5; slot++) {
     const g = c.gear(slot);
@@ -72,7 +93,7 @@ test('Final Fantasy I: class, level, HP, charges, stats, gear, bag, key items an
   brom.maxHp = 650;
   brom.hp = 9999;
   brom.setStat('strength', 55);
-  brom.changeJob(7);
+  assert.deepEqual(brom.changeJob(7), [], 'Final Fantasy I’s class isn’t changed');
   brom.setGear(1, id(FF1.gear, 'Excalibur'));
   brom.setGear(2, 0);
   ivy.setMaxCharge(1, 9);
@@ -86,7 +107,7 @@ test('Final Fantasy I: class, level, HP, charges, stats, gear, bag, key items an
   s.setOrb(3, true);
   const r = reopen(s);
   const [b2, , i2] = r.members;
-  assert.deepEqual([b2.level, b2.exp, b2.maxHp, b2.hp, b2.stat('strength'), b2.jobName], [30, FF1.exp[29] + 5, 650, 650, 55, 'Knight']);
+  assert.deepEqual([b2.level, b2.exp, b2.maxHp, b2.hp, b2.stat('strength'), b2.jobName], [30, FF1.exp[29] + 5, 650, 650, 55, 'Warrior']);
   assert.deepEqual([b2.gear(1), b2.gear(2)], [id(FF1.gear, 'Excalibur'), 0]);
   // The game counts worn gear in the bag's total (a save without it hangs on "Now Loading"): the new sword is in it,
   // and what came off is back in the bag.
@@ -100,7 +121,7 @@ test('Final Fantasy I: class, level, HP, charges, stats, gear, bag, key items an
   i2.setCondition(r.koId, false);
   assert.equal(i2.hp, 1, 'brought back with 1 HP');
   const lines = r.describeChanges(new PrSave(buildSample(FF1).data, FF1)).flatMap((g) => g.lines);
-  for (const line of ['Class: Warrior → Knight', 'Level: 18 → 30', 'Weapon: Saber → Excalibur', 'Shield: Iron Shield → Nothing',
+  for (const line of ['Level: 18 → 30', 'Weapon: Saber → Excalibur', 'Shield: Iron Shield → Nothing',
     'Level 1 charges: 4/4 → 7/9', 'Masamune: 0 → 1', 'Lost Lute', 'Got Levistone', 'Water Orb lit', 'Strength: 31 → 55', 'Saber: 0 → 1']) {
     assert.ok(lines.includes(line), `missing "${line}" in ${JSON.stringify(lines)}`);
   }
@@ -183,6 +204,47 @@ test('Final Fantasy III: job change sends gear back to the bag, job levels, jobs
   wornInBag(r);
 });
 
+test('Final Fantasy III: a job change swaps in the new job’s battle commands', () => {
+  const s = new PrSave(buildSample(FF3).data, FF3);
+  const [luneth, arc] = s.members;
+  assert.deepEqual(commands(s)[0], [1, 4, 2, 7, 5], 'Warrior');
+  luneth.changeJob(FF3.jobs.indexOf('Black Mage') + 1);
+  arc.changeJob(FF3.jobs.indexOf('Scholar') + 1);
+  const r = reopen(s);
+  assert.deepEqual(commands(r).slice(0, 2), [[1, 8, 4, 2, 7, 5], [1, 17, 28, 2, 7, 5]]);
+  r.members[0].changeJob(FF3.jobs.indexOf('Thief') + 1);
+  assert.deepEqual(commands(r)[0], [1, 11, 12, 4, 2, 7, 5]);
+});
+
+test('HP stays in step with KO, and names are never empty or cut mid-character', () => {
+  const s = new PrSave(buildSample(FF3).data, FF3);
+  const [luneth, , , ingus] = s.members;
+  luneth.hp = 0;
+  assert.equal(luneth.hp, 1, 'only a fallen character has 0 HP');
+  assert.equal(ingus.fallen, true);
+  ingus.hp = 50;
+  assert.equal(ingus.hp, 0, 'a fallen character stays at 0 HP');
+  luneth.name = '';
+  assert.equal(luneth.name, 'Luneth', 'a cleared name keeps the old one');
+  luneth.name = 'Ab😀cdefgh';
+  assert.equal(luneth.name, 'Ab😀cdefg', 'cut by character');
+  assert.equal(reopen(s).members[0].name, 'Ab😀cdefg');
+});
+
+test('worn gear missing from the bag is put back when the save opens', () => {
+  const sample = buildSample(FF1).data;
+  const opened = openPrFile(sample);
+  const doc = new Doc(opened.json);
+  const user = doc.open(doc.root, 'userData');
+  const bag = doc.open(user.obj, 'normalOwnedItemList', user);
+  const saber = id(FF1.gear, 'Saber');
+  bag.obj.target = (bag.obj.target as string[]).filter((e) => JSON.parse(e).contentId !== saber);
+  bag.touch();
+  const s = new PrSave(sealPrFile(doc.text(), opened.bom), FF1);
+  assert.equal(s.owned(saber), 1);
+  wornInBag(reopen(s));
+});
+
 test('worn pieces carry the bag total, and follow it when it changes', () => {
   const s = new PrSave(buildSample(FF1).data, FF1);
   const [a, b] = s.members;
@@ -221,6 +283,9 @@ test('real Pixel Remaster slots open in the editor and keep what wasn’t edited
     const s = new PrSave(data, d);
     const json = jsonOf(data);
     const out = s.serialize();
+    wornInBag(s);
+    // A save whose worn gear isn't all in the bag (the game hangs on it) is mended as it opens; any other is untouched.
+    if (wornMissing(json, d)) { assert.notEqual(jsonOf(out), json); continue; }
     assert.equal(jsonOf(out), json);
     // Same wrapper as the game wrote: BOM in front, the same line ending after.
     assert.deepEqual([...out.subarray(0, 3)], [...data.subarray(0, 3)]);

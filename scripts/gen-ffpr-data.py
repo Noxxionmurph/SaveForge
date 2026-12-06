@@ -98,6 +98,10 @@ out['max'] = {
 out['jobs'] = [text(j['mes_id_name']) for j in jobs]
 # The Job menu lists jobs in the order of their names' message numbers, which isn't id order in Final Fantasy III.
 out['jobOrder'] = [I(j['id']) for j in sorted(jobs, key=lambda j: (I(re.sub(r'\D', '', j['mes_id_name']) or 0), I(j['id'])))]
+if GAME == 'ff3':
+    # The battle commands each job brings (change_command_*). The save keeps them at the front of commandList, before
+    # the commands every job has.
+    out['jobCommands'] = [[I(j[f'change_command_{k}']) for k in range(1, 6) if I(j[f'change_command_{k}'])] for j in jobs]
 
 # Consumables and key items (item.csv type 2 = key item), in the game's own sort order.
 consumables, key_items = [], []

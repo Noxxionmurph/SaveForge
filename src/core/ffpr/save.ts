@@ -106,6 +106,7 @@ const kv = (o: JsonObject) => ({ keys: arr(o.keys).map(asNum), values: arr(o.val
 
 export class PrChar {
   readonly id: number;
+  /** characterStatusId: the row of starting numbers (Final Fantasy I: one per starting class, 1-6). */
   readonly statusId: number;
   private s: PrSave;
   private node: Packed;
@@ -133,7 +134,13 @@ export class PrChar {
   }
 
   get name(): string { return typeof this.o.name === 'string' ? this.o.name : ''; }
-  set name(v: string) { this.o.name = v.slice(0, NAME_LENGTH); this.node.touch(); }
+  set name(v: string) {
+    // Cut by character, so an emoji isn't split in half; a cleared box keeps the old name (the games refuse an empty one).
+    const name = [...v.trim()].slice(0, NAME_LENGTH).join('');
+    if (!name || name === this.name) return;
+    this.o.name = name;
+    this.node.touch();
+  }
 
   /** The class (Final Fantasy I, 1-12), the character (II, 1-9) or the job (III, 1-22). */
   get job(): number { return asNum(this.o.jobId); }
@@ -152,7 +159,9 @@ export class PrChar {
   set exp(v: number) { this.setNum(this.node, 'currentExp', clampInt(v, 0, this.data.max.exp)); }
 
   get hp(): number { return asNum(this.p.currentHP); }
-  set hp(v: number) { this.setNum(this.param, 'currentHP', clampInt(v, 0, this.maxHp)); }
+  /** A fallen character stays at 0 HP, and anyone else has at least 1, as the game keeps them. */
+  set hp(v: number) { this.setNum(this.param, 'currentHP', this.fallen ? 0 : clampInt(v, 1, this.maxHp)); }
+  get minHp(): number { return this.fallen ? 0 : 1; }
   /** The lowest Max HP the editor writes: the starting HP (the save can't keep less than nothing gained). */
   get minMaxHp(): number { return Math.max(1, this.base(BASE.hp)); }
   get maxHp(): number { return Math.min(this.data.max.hp, this.base(BASE.hp) + asNum(this.p.addtionalMaxHp)); }
@@ -277,14 +286,16 @@ export class PrChar {
     }
   }
   /**
-   * Change class (Final Fantasy I) or job (III). In III, gear the new job can't use goes back to the bag, as the Job
-   * menu does it; the ids moved are returned.
+   * Change job (Final Fantasy III). Gear the new job can't use goes back to the bag, as the Job menu does it; the ids
+   * moved are returned. Each job's own battle commands go at the front of commandList (checked in the Steam game).
+   * Final Fantasy I's class isn't changed: the Steam game hung on "Now Loading" for a save with a changed class.
    */
   changeJob(id: number): number[] {
-    if (this.job === id) return [];
+    const old = this.job;
+    if (this.data.game !== 'ff3' || old === id || !this.data.jobs[id - 1]) return [];
     this.job = id;
+    this.setCommands(old, id);
     const moved: number[] = [];
-    if (this.data.game !== 'ff3') return moved;
     for (let slot = 1; slot <= 5; slot++) {
       const g = this.gear(slot);
       if (!g || this.canWear(g)) continue;
@@ -293,6 +304,19 @@ export class PrChar {
     }
     this.setJobLevel(id, this.jobLevel(id));
     return moved;
+  }
+  /** Swap the old job's battle commands at the front of commandList for the new job's, leaving the rest as it was. */
+  private setCommands(oldJob: number, newJob: number): void {
+    const table = this.data.jobCommands;
+    if (!table?.[newJob - 1] || !('commandList' in this.o)) return;
+    const node = this.s.doc.open(this.o, 'commandList', this.node);
+    const list = arr(node.obj.target).map(asNum);
+    const had = table[oldJob - 1] ?? [];
+    const rest = had.every((c, i) => list[i] === c) ? list.slice(had.length) : list.filter((c) => !had.includes(c));
+    const next = [...table[newJob - 1], ...rest];
+    if (next.join() === list.join()) return;
+    node.obj.target = next.map(num);
+    node.touch();
   }
   /** Whether the Equip menu lets this character wear it. */
   canWear(id: number): boolean {
@@ -474,6 +498,12 @@ export class PrSave implements EditableSave {
       return isObj(o) ? asNum(o.characterId) : 0;
     });
     this.party = places.map((id) => (id ? this.chars.find((c) => c.id === id) ?? null : null));
+    // Worn gear missing from the bag hangs the game on "Now Loading" (a save from another editor can be like that), so
+    // it's put back in.
+    for (const c of this.chars) for (let slot = 1; slot <= 5; slot++) {
+      const id = c.gear(slot);
+      if (id && this.owned(id) < this.worn(id)) this.setOwned(id, Math.min(this.data.max.item, this.worn(id)));
+    }
   }
 
   private get u(): JsonObject { return this.user.obj; }

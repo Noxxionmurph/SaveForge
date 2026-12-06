@@ -124,7 +124,8 @@ function character(d: PrData, m: Member, id: number, owned: (id: number) => numb
   return P({
     id, characterStatusId: m.status, isEnableCorps: true, jobId: m.job, name: m.name, currentExp: m.exp,
     parameter: P(parameter),
-    commandList: list(d.game === 'ff3' ? [1, 4, 2, 7, 5] : d.game === 'ff2' ? [1, 3, 4, 2, 5, 7] : [1, 3, 4, 2, 5]),
+    // Final Fantasy III puts the job's own commands first, then the ones every job has.
+    commandList: list(d.game === 'ff3' ? [...(d.jobCommands?.[m.job - 1] ?? [1, 4]), 2, 7, 5] : d.game === 'ff2' ? [1, 3, 4, 2, 5, 7] : [1, 3, 4, 2, 5]),
     abilityList: list(spells.map(P)),
     abilitySlotDataList: list([1, 2, 3, 4, 5, 6, 7, 8].map((level) => P({ level, slotInfo: pairs([1, 2, 3], ['', '', '']) }))),
     jobList: list(jobIds.map((j) => P(jobLevel(j)))),

@@ -25,6 +25,8 @@ export interface PrData {
   jobs: readonly string[];
   /** Job ids in the order the Job menu lists them. */
   jobOrder: readonly number[];
+  /** Final Fantasy III: each job's own battle commands (job.csv change_command_*), by job id - 1. */
+  jobCommands?: readonly (readonly number[])[];
   /** Consumables, in the game's sort order. */
   items: readonly Named[];
   /** Key items (importantOwendItemList), in the game's sort order. */

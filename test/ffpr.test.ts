@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { deflateRaw, storeDeflate } from '../src/core/deflate.ts';
 import { decryptBlock, encryptBlock, openPrFile, sealPrFile } from '../src/core/ffpr/crypto.ts';
+import { DATA as FF1 } from '../src/core/ffpr/data-ff1.ts';
 import { openPr } from '../src/core/ffpr/file.ts';
 import { Doc, Num, parse, stringify } from '../src/core/ffpr/json.ts';
 import { inflate } from '../src/core/unzip.ts';
@@ -42,14 +43,18 @@ test('JSON keeps numbers, key order and nested text exactly', () => {
   inner.touch();
   assert.equal(doc.text(), text.replace('Ünïcode 名前', 'Bob'));
   assert.ok((parse('{"x":5}') as Record<string, unknown>).x instanceof Num);
+  // A key named __proto__ is kept as a key, not taken as the object's prototype.
+  assert.equal(stringify(parse('{"__proto__":{"a":1},"b":2}')), '{"__proto__":{"a":1},"b":2}');
 });
 
 /** A slot file shaped like the games write them, cut down to the fields read here. */
-function slotJson(chars: { job: number; skillKeys: number; jobs: number }[], extraUser = ''): string {
-  const ch = (c: { job: number; skillKeys: number; jobs: number }, i: number) => JSON.stringify({
+type SlotChar = { job: number; skillKeys: number; jobs: number; firstJob?: number; gear?: number[] };
+function slotJson(chars: SlotChar[], extraUser = ''): string {
+  const ch = (c: SlotChar, i: number) => JSON.stringify({
     id: i + 1, characterStatusId: i + 1, isEnableCorps: true, jobId: c.job, name: `C${i}`, currentExp: 0,
     parameter: JSON.stringify({ currentHP: 30 }),
-    jobList: JSON.stringify({ target: Array.from({ length: c.jobs }, (_, k) => JSON.stringify({ id: k + 1, level: 1, currentProficiency: 0 })) }),
+    jobList: JSON.stringify({ target: Array.from({ length: c.jobs }, (_, k) => JSON.stringify({ id: k + (c.firstJob ?? 1), level: 1, currentProficiency: 0 })) }),
+    equipmentList: JSON.stringify({ keys: [1, 2, 3, 4, 5], values: (c.gear ?? FF1.empty).map((id) => JSON.stringify({ contentId: id, count: 1 })) }),
     skillLevelTargets: JSON.stringify({ keys: Array.from({ length: c.skillKeys }, (_, k) => k), values: Array.from({ length: c.skillKeys }, () => 0) }),
   });
   const user = `{"ownedCharacterList":${JSON.stringify(JSON.stringify({ target: chars.map(ch) }))},"owendGil":500${extraUser}}`;
@@ -57,11 +62,14 @@ function slotJson(chars: { job: number; skillKeys: number; jobs: number }[], ext
 }
 
 test('a sealed slot opens again, and each game is told apart', () => {
-  const cases: [string, ReturnType<typeof slotJson>][] = [
+  const cases: [string | null, string][] = [
     ['ff1', slotJson([1, 2, 3, 4].map((job) => ({ job, skillKeys: 0, jobs: 6 })))],
     ['ff2', slotJson([1, 2, 3, 9].map((job) => ({ job, skillKeys: 10, jobs: 9 })))],
     ['ff3', slotJson([1, 1, 1, 1].map((job) => ({ job, skillKeys: 2, jobs: 1 })))],
     ['ff5', slotJson([1, 1, 1, 1].map((job) => ({ job, skillKeys: 0, jobs: 22 })), ',"braveBladeEscapeCount":0')],
+    // Shaped like Final Fantasy I, but wearing gear it doesn't have, or with other jobs in the list: another game's.
+    [null, slotJson([1, 2, 3, 4].map((job) => ({ job, skillKeys: 0, jobs: 6, gear: [99999, ...FF1.empty.slice(1)] })))],
+    [null, slotJson([1, 2, 3, 4].map((job) => ({ job, skillKeys: 0, jobs: 6, firstJob: 3 })))],
   ];
   for (const [game, json] of cases) {
     for (const bom of [true, false]) {

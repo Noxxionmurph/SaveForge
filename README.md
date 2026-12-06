@@ -562,14 +562,16 @@ what and the Job menu's order come from the games' own master data (CSV tables i
 - **Party** (`save.ts`): name, level and Exp (I, III), HP / Max HP, MP / Max MP (II), Final Fantasy I's spell charges per
   level, the Status screen's stats (I, II), lasting ailments, and the five equipment slots (marked when the character
   can't use a piece). The save keeps max HP, MP, stats and charges as what was gained on top of the starting numbers, so
-  the editor adds and subtracts those. Final Fantasy I's class; II's eight weapon skills (1-16) and spells (16 places,
-  each spell 1-16, kept in step in the three lists the save holds them in); III's job (gear the job can't use goes back to
-  the bag), job levels and arrows.
+  the editor adds and subtracts those. II's eight weapon skills (1-16) and spells (16 places, each spell 1-16, kept in
+  step in the three lists the save holds them in); III's job (gear the job can't use goes back to the bag, and the job's
+  own battle commands go in front of the ones every job has), job levels and arrows. HP is 0 only for a fallen character,
+  and a cleared name keeps the old one.
 - **Worn gear is in the bag too**: the bag's count for a weapon or piece of armor includes the ones worn, and the menus
   leave those out (each worn piece also carries a copy of the bag's count, which the editor keeps in step, and for
   Final Fantasy III's arrows that copy is how many the hand can shoot). A save with worn gear missing from the bag
   hangs on "Now Loading", so the editor shows the bag without what's worn, puts a newly worn piece in the bag (or uses a
-  spare from it), and leaves what comes off in the bag, as the Equip menu does.
+  spare from it), and leaves what comes off in the bag, as the Equip menu does. A save that already has worn gear
+  missing from the bag (from another editor) has it put back when it opens.
 - **Items**: gil, consumables, weapons and armor, key items, Final Fantasy I's Orbs, II's key terms and III's jobs handed out.
 
 ## Layout
@@ -775,7 +777,11 @@ Every screen explains itself in plain words, so keep it that way when you add a 
   and a key term all show, and the game's own save keeps them. III (a new game's quick save): Warrior handed out and
   taken, job level 10, level 10 with its Exp, HP, a Longsword, gil, items and poison all show; the game then works out
   the level's stats itself. A bow and arrows equipped in the game showed that a hand of arrows carries the bag's whole
-  stack, which the editor now follows (checked again in the game with a second archer and 30 arrows). Not editable yet: Final Fantasy I's spells, III's spells and stats (the game works the stats out
+  stack, which the editor now follows (checked again in the game with a second archer and 30 arrows). After the review,
+  III's job change was checked in a battle: a Thief, a Black Mage and a Scholar made in the editor each had their own
+  commands (Steal, Magic, Study and Alchemy). Final Fantasy I's class can't be changed: a save with changed classes
+  (Warrior to Knight, Thief to Black Mage and others) hung on "Now Loading" in the Steam game, so the class picker was
+  taken out. Not editable yet: Final Fantasy I's class and spells, III's spells and stats (the game works the stats out
   from the job and level), II's evasion and magic defense skills, and who is in the party.
 - Final Fantasy (NES) was checked in the real game (US ROM, which matches the disassembly byte for byte, in the cynes
   emulator, 2026-11-04): a save the game wrote opens and saves back byte for byte; an edited copy (name, level 20, HP,

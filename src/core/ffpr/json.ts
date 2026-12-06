@@ -32,7 +32,9 @@ export function parse(text: string): Json {
         const k = str();
         ws();
         if (text[i++] !== ':') fail();
-        o[k] = value();
+        // A key named __proto__ would set the prototype instead of being kept, so it goes in as a plain key.
+        if (k === '__proto__') Object.defineProperty(o, k, { value: value(), enumerable: true, writable: true, configurable: true });
+        else o[k] = value();
         ws();
         if (text[i] === ',') { i++; continue; }
         if (text[i++] !== '}') fail();

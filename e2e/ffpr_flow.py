@@ -63,8 +63,8 @@ with sync_playwright() as p:
     spin(page, 'Level', 30)
     spin(page, 'Max HP', 700)
     spin(page, 'Strength', 60)
-    page.click('.ff-class-tile:has-text("Knight")')
-    page.select_option('label.field:has-text("Weapon") select', label='Excalibur')
+    assert page.locator('.ff-class-tile').count() == 0, 'no class picker on Final Fantasy I (the game hangs on a changed class)'
+    page.select_option('label.field:has-text("Weapon") select', label='Mythril Sword')
     page.click('.ff-member >> nth=2')
     spin(page, 'Level 1 max', 9)
     page.click('button.ff-toggle:has-text("Poison")')
@@ -76,7 +76,7 @@ with sync_playwright() as p:
     page.click('button.ff-toggle:text-is("Wind Orb")')
     page.click('button.tab:has-text("Weapons and armor")')
     spin(page, 'Masamune', 2)
-    save(page, 'ff1', ['Name: Brom → Kieron', 'Class: Warrior → Knight', 'Level: 18 → 30', 'Weapon: Saber → Excalibur', 'Strength: 31 → 60',
+    save(page, 'ff1', ['Name: Brom → Kieron', 'Level: 18 → 30', 'Weapon: Saber → Mythril Sword', 'Strength: 31 → 60',
                        'Level 1 charges: 4/4 → 4/9', 'Now poison', 'Gil: 18,420 → 999,999', 'Elixir: 0 → 20', 'Masamune: 0 → 2',
                        'Got Levistone', 'Wind Orb lit'])
 
@@ -129,8 +129,8 @@ console.log(JSON.stringify(out));
 """
 out = json.loads(subprocess.run(['node', '--input-type=module', '-e', check, f'{SP}/pr-out'], cwd=REPO,
                                 capture_output=True, text=True, check=True).stdout)
-assert out['ff1']['name'] == 'Kieron' and out['ff1']['job'] == 'Knight' and out['ff1']['level'] == 30 and out['ff1']['maxHp'] == 700, out
-assert out['ff1']['gil'] == 999999 and out['ff1']['weapon'] == 'Excalibur', out
+assert out['ff1']['name'] == 'Kieron' and out['ff1']['job'] == 'Warrior' and out['ff1']['level'] == 30 and out['ff1']['maxHp'] == 700, out
+assert out['ff1']['gil'] == 999999 and out['ff1']['weapon'] == 'Mythril Sword', out
 assert out['ff2']['sword'] == 16 and out['ff2']['spells'] == ['Fire 10', 'Flare 1'], out
 assert out['ff3']['job'] == 'Black Mage' and out['ff3']['bm'] == 25, out
 print('ERRORS:', '; '.join(errors) or 'none')
