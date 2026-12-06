@@ -6,7 +6,6 @@
 - [x] Pixel Remaster party sprites, status icons, game-menu look
 - [x] FF1 GBA/PSP level and Exp kept in step
 - [x] FF2 PSP Soul of Rebirth files
-- [ ] KO and kneeling poses, item-type icons (in progress)
+- [x] KO and kneeling poses, item-type icons
 - [ ] Pixel Remaster (Steam) saves (SaveForge#81 open)
-- [ ] Real-PSP check of edited FF1/FF2 PSP saves (needs Kieron's PSP)
-- Skipped: Japanese Famicom FF1 (no ROM); MSX (on hold)
+- Skipped: Japanese Famicom FF1 (no ROM); real-PSP check (Kieron 2026-12-06); MSX (on hold)
