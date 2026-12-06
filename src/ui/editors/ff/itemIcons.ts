@@ -24,7 +24,7 @@ function weaponIcon(n: string, game: FfGame): string {
   if (has(n, /\baxe|axe\b|tomahawk|haken|ogrekiller|gigantaxe/)) return 'axe';
   if (has(n, /hammer|mallet|mj[oö]llnir/)) return 'hammer';
   if (has(n, /spear|lance|trident|javelin|halberd|gungnir|longinus|partisan|pike/)) return 'spear';
-  if (has(n, /katana|masa?mune|murasame|muramasa|murakumo|kotetsu|ichimonji|ashura|asura|scimi?tar|falcho?ion|sasuke|heaven's cloud/)) return 'katana';
+  if (has(n, /katana|masa?mune|murasame|muramasa|murakumo|kotetsu|ichimonji|ashura|asura|scimi?tar|falch?i?on|sasuke|heaven's cloud/)) return 'katana';
   if (has(n, /knife|dagger|gauche|kunai|gladius|ripper|mage masher|orichalcum|cat ?claw/)) return 'knife';
   if (game === 'ff2' && has(n, /werebuster/)) return 'staff';
   if (has(n, /staff|wand|crosier|mace|cane|club|\brod\b/)) return 'staff';
@@ -36,7 +36,7 @@ function armorIcon(n: string): string {
   if (has(n, /helm|\bcap\b|hat\b|hood|cowl|band\b|bandana|headband|ribbon|circlet|crown|mitre|mask|tiara|beret/)) return 'helmet';
   if (has(n, /armlet|bracer|bracelet|bangle/)) return 'armlet';
   if (has(n, /glove|gauntlet|mitten|\bring\b|proring/)) return 'gloves';
-  if (has(n, /robe|cloth|shirt|garb|vest|\bgi\b|dogi|kenpogi|tunic|suit|cloak|cape|jacket|surplice|gear|leotard|coat/)) return 'clothes';
+  if (has(n, /robe|cloth|shirt|garb|vest|\bgi\b|dogi|kenpogi|tunic|suit|cloak|cape|jacket|surplice|gear|leotard|coat|sash/)) return 'clothes';
   return 'armor';
 }
 
@@ -52,7 +52,7 @@ export function ffItemIconFile(name: string, kind: FfItemKind, game: FfGame): st
   switch (kind) {
     case 'weapon': return weaponIcon(n, game);
     case 'armor': return armorIcon(n);
-    case 'tome': return /cure|life|basuna|esuna|barrier|blink|protect|shell|wall|dispel|mini|silence|sap|fog|slow|swap|fear|holy|teleport/.test(n) ? 'white-tome' : 'black-tome';
+    case 'tome': return /cure|life|basuna|esuna|barrier|blink|protect|shell|wall|dispel|berserk|haste|aura|holy|teleport/.test(n) ? 'white-tome' : 'black-tome';
     case 'key': return 'key-item';
     default: return itemIcon(n, game);
   }
